@@ -746,4 +746,49 @@ th{
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
+/* POS LAYOUT */
 
+.pos-content{
+    margin-top: 20px;
+}
+
+.pos-container{
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 20px;
+    align-items: start;
+}
+.pos-products,
+.pos-cart{
+    background: #ffffff;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.pos-products-header{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.pos-products-header h3,
+.cart-header h3{
+    margin: 0;
+    color: #172554;
+}
+
+.pos-search{
+    position: relative;
+    width: 250px;
+}
+
+.pos-search i{
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+}

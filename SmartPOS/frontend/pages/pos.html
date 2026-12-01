@@ -92,10 +92,76 @@
 
             </header>
 
-            <section class="pos-content">
-                <h2>Point of Sale</h2>
-                <p>Welcome to the SmartPOS sale system.</p>
-            </section>
+<section class="pos-content">
+
+    <div class="pos-container">
+
+        <!-- Left Side - Products -->
+        <div class="pos-products">
+
+            <div class="pos-products-header">
+                <h3>Products</h3>
+
+                <div class="pos-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="posSearch" placeholder="Search products...">
+                </div>
+            </div>
+
+            <div class="pos-product-list" id="posProductList">
+
+                <!-- Products will be displayed here -->
+
+            </div>
+
+        </div>
+
+        <!-- Right Side - Cart -->
+        <div class="pos-cart">
+
+            <div class="cart-header">
+                <h3>Shopping Cart</h3>
+                <span id="cartCount">0 Items</span>
+            </div>
+
+            <div class="cart-items" id="cartItems">
+
+                <div class="empty-cart">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                    <p>Your cart is empty</p>
+                </div>
+
+            </div>
+
+            <div class="cart-summary">
+
+                <div class="summary-row">
+                    <span>Subtotal</span>
+                    <span id="cartSubtotal">Rs. 0.00</span>
+                </div>
+
+                <div class="summary-row">
+                    <span>Discount</span>
+                    <span id="cartDiscount">Rs. 0.00</span>
+                </div>
+
+                <div class="summary-row total-row">
+                    <span>Total</span>
+                    <span id="cartTotal">Rs. 0.00</span>
+                </div>
+
+                <button id="checkoutBtn" class="checkout-btn">
+                    <i class="fa-solid fa-money-bill-wave"></i>
+                    Checkout
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
         </main>
     </div>
 
