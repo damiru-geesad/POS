@@ -280,3 +280,46 @@ barcodeInput.addEventListener("keydown", function(event) {
 });
 }
 }
+
+const posProductList = document.getElementById("posProductList");
+
+if(posProductList){
+    function loadPOSProducts(){
+        const savedProducts = localStorage.getItem("products");
+
+        posProductList.innerHTML = "";
+
+        if(!savedProducts){
+            posProductList.innerHTML = "<p>No products available.</p>";
+            return;
+        }
+
+        const products = JSON.parse(savedProducts);
+
+        if(products.length == 0){
+            posProductList.innerHTML = "<p>No products available.</p>";
+            return;
+        }
+
+        products.forEach(function(product){
+            const productCard = document.createElement("div");
+
+            productCard.classList.add("pos-product-card");
+
+            productCard.innerHTML = `
+                <h4>${product.name}</h4>
+                <p>${product.code}</p>
+                <h3>${product.price}</h3>
+                <p>Stock: ${product.quantity}</p>
+                <button class="add-to-cart-btn">
+                    <i class="fa-solid fa-plus"></i>
+                    Add to Cart
+                </button>
+            `;
+
+            posProductList.appendChild(productCard);
+        });
+    }
+      loadPOSProducts();
+
+}

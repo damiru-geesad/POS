@@ -913,3 +913,44 @@ th{
         align-items: stretch;
     }   
 }
+
+
+/*pos product card */
+
+.pos-product-card{
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 15px;
+    background: #ffffff;
+    transition: 0.3s;
+}
+
+.pos-product-card:hover{
+    border-color: #2563eb;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+}
+
+.pos-product-card h4{
+    color: #172554;
+    margin: 0 0 8px;
+}
+.pos-product-card p{
+    color: #64748b;
+    margin: 5px 0;
+}
+.pos-product-card h3{
+    color: #2563eb;
+    margin: 12px 0;
+}
+.add-to-cart-btn{
+    width: 100%;
+    padding: 10px;
+    background: #2563eb;
+    color: white;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.add-to-cart-btn:hover{
+    background: #1d4ed8;
+}
