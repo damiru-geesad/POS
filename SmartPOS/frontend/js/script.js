@@ -8,12 +8,33 @@ const addProductBtn = document.getElementById("addProductBtn");
 const productModal = document.getElementById("productModal");
 const closeModalBtn = document.getElementById("closeModalBtn");
 
-addProductBtn.addEventListener("click",function(){
+
+
+addProductBtn.addEventListener("click", function() {
+
+    editingRow = null;
+
+    productForm.reset();
+
+    saveProductBtn.textContent = "Add Product";
+
     productModal.style.display = "flex";
+
 });
 
-closeModalBtn.addEventListener("click",function(){
+
+
+
+closeModalBtn.addEventListener("click", function() {
+
     productModal.style.display = "none";
+
+    productForm.reset();
+
+    editingRow = null;
+
+    saveProductBtn.textContent = "Add Product";
+
 });
 
 
@@ -76,9 +97,12 @@ productForm.addEventListener("submit",function(event){
     productForm.reset();
 
     editingRow = null;
+
     saveProductBtn.textContent = "Add Product";
 
     productModal.style.display = "none";
+
+    filterProducts();
 
 });
 
@@ -125,8 +149,13 @@ productTableBody.addEventListener("click",function(event){
 const productSearch = document.getElementById("productSearch");
 const categoryFilter = document.getElementById("categoryFilter");
 
-productSearch.addEventListener("input", filterProducts);
-categoryFilter.addEventListener("change", filterProducts);
+if (productSearch && categoryFilter) {
+
+    productSearch.addEventListener("input", filterProducts);
+
+    categoryFilter.addEventListener("change", filterProducts);
+
+}
 
 function filterProducts() {
 
@@ -197,38 +226,45 @@ function loadProducts() {
 
     const savedProducts = localStorage.getItem("products");
 
+    // First time loading
+    if (!savedProducts) {
+
+        saveProducts();
+
+        return;
+    }
+
     productTableBody.innerHTML = "";
 
-    if (savedProducts) {
+    const products = JSON.parse(savedProducts);
 
-        const products = JSON.parse(savedProducts);
+    products.forEach(function(product) {
 
-        products.forEach(function(product) {
+        const newRow = document.createElement("tr");
 
-            const newRow = document.createElement("tr");
+        newRow.innerHTML = `
+            <td>${product.code}</td>
+            <td>${product.name}</td>
+            <td>${product.barcode || ""}</td>
+            <td>${product.category}</td>
+            <td>${product.price}</td>
+            <td>${product.quantity}</td>
 
-            newRow.innerHTML = `
-                <td>${product.code}</td>
-                <td>${product.name}</td>
-                <td>${product.barcode || ""}</td>
-                <td>${product.category}</td>
-                <td>${product.price}</td>
-                <td>${product.quantity}</td>
-                <td>
-                    <button class="edit-btn" title="Edit Product">
-                        <i class="fa-solid fa-pen"></i>
-                    </button>
+            <td>
+                <button class="edit-btn" title="Edit Product">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
 
-                    <button class="delete-btn" title="Delete Product">
-                        <i class="fa-solid fa-trash"></i>
-                    </button>
-                </td>
-            `;
+                <button class="delete-btn" title="Delete Product">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </td>
+        `;
 
-            productTableBody.appendChild(newRow);
+        productTableBody.appendChild(newRow);
 
-        });
-    }
+    });
+
 }
 
 
@@ -372,17 +408,29 @@ if (posProductList){
                 alert("Product is out of stock!");
                 return;
             }
+            console.log("Product Price:", product.price);
+            console.log("Converted Price:", Number(String(product.price).replace(/[^0-9.]/g, "")));
 
+
+            const price = Number(
+                String(product.price).replace("Rs.", "").replace(/,/g, "").trim()
+            );
+
+            if (isNaN(price)) {
+                alert("Invalid product price!");
+                return;
+            }
+            console.log("Product Price:", product.price);
+            console.log("Converted Price:", price);
             cart.push({
-            code: product.code,
-            name: product.name,
-            price: Number(
-                String(product.price).replace(/[^0-9.]/g, "")
-            ),
-            quantity: 1
-        });
-    }
-        displayCart();
+                code: product.code,
+                name: product.name,
+                price: price,
+                quantity: 1
+            });
+           
+        }
+            displayCart();
     });
 
     function displayCart(){
@@ -408,6 +456,10 @@ if (posProductList){
             subtotal += itemTotal;
             totalQuantity +=item.quantity;
 
+            console.log("Cart:", cart);
+            console.log("Subtotal:", subtotal);
+            console.log("Cart Total Element:", cartTotal);
+
             const cartRow = document.createElement("div");
             cartRow.classList.add("cart-item");
 
@@ -418,8 +470,14 @@ if (posProductList){
                 </div>
 
                 <div class="cart-item-quantity">
+                    <button class="quantity-btn decrease-btn" data-code="${item.code}">−</button>
                     <span>${item.quantity}</span>
+
+                    <button class="quantity-btn increase-btn" data-code="${item.code}">+</button>
                 </div>
+                <button class="remove-cart-btn" data-code="${item.code}">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
 
                 <strong>Rs. ${itemTotal.toFixed(2)}</strong>
             `;
@@ -429,9 +487,76 @@ if (posProductList){
 
         cartCount.textContent = totalQuantity + " Items";
 
-        cartSubtotal.textContent = "Rs. "+ subtotal.toFixed(2);
-        cartTotal.textContent = "Rs. "+ subtotal.toFixed(2);
+        if (cartSubtotal) {
+            cartSubtotal.textContent = "Rs. " + subtotal.toFixed(2);
+        }
+
+        if (cartTotal) {
+            cartTotal.textContent = "Rs. " + subtotal.toFixed(2);
+        }
 
     }
+
     displayCart();
+
+    cartItems.addEventListener("click",function(event){
+
+        const increaseBtn = event.target.closest(".increase-btn");
+        const decreaseBtn = event.target.closest(".decrease-btn");
+        const removeBtn = event.target.closest(".remove-cart-btn");
+
+        if(increaseBtn){
+            const code = increaseBtn.dataset.code;
+            const item = cart.find(function(product){
+                return product.code === code;
+            });
+            
+            if(item){
+                const products = JSON.parse(localStorage.getItem("products") || "[]");
+                const product = products.find(function(p){
+                    return p.code === code;
+                });
+                if (!product) {
+                    alert("Product not found!");
+                    cart = cart.filter(function(item) {
+                        return item.code !== code;
+                });
+                displayCart();
+                return;
+            }
+
+                if(item.quantity < Number(product.quantity)){
+                    item.quantity++;
+                }else{
+                    alert("Not enough stocks!");
+                }
+            }
+        }
+
+        if(decreaseBtn){
+            const code = decreaseBtn.dataset.code;
+            const item = cart.find(function(product){
+                return product.code === code;
+            });
+
+            if(item){
+                item.quantity--;
+
+                if(item.quantity <= 0){
+                    cart = cart.filter(function(product){
+                        return product.code !== code;
+                    });
+                }
+            }
+        }
+
+        if(removeBtn){
+            const code = removeBtn.dataset.code;
+
+            cart = cart.filter(function(product){
+                return product.code !== code;
+            });
+        }
+        displayCart();
+        });
 }
