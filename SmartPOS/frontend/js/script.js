@@ -296,7 +296,7 @@ if(posProductList){
 
         const products = JSON.parse(savedProducts);
 
-        if(products.length == 0){
+        if(products.length === 0){
             posProductList.innerHTML = "<p>No products available.</p>";
             return;
         }
@@ -305,6 +305,7 @@ if(posProductList){
             const productCard = document.createElement("div");
 
             productCard.classList.add("pos-product-card");
+            productCard.dataset.code = product.code;
 
             productCard.innerHTML = `
                 <h4>${product.name}</h4>
@@ -322,4 +323,115 @@ if(posProductList){
     }
       loadPOSProducts();
 
+}
+
+// POS Page - shopping cart
+
+if (posProductList){
+    let cart = [];
+
+    const cartItems = document.getElementById("cartItems");
+    const cartCount = document.getElementById("cartCount");
+    const cartSubtotal = document.getElementById("cartSubtotal");
+    const cartTotal = document.getElementById("cartTotal");
+
+    posProductList.addEventListener("click", function(event){
+
+        const addButton = event.target.closest(".add-to-cart-btn");
+        if(!addButton) return;
+
+        const productCard = addButton.closest(".pos-product-card");
+        const productCode = productCard.dataset.code;
+        const savedProducts = JSON.parse(
+            localStorage.getItem("products") || "[]"
+        );
+
+        const product = savedProducts.find(function(items){
+            return items.code === productCode;
+        });
+        if(!product) return;
+
+        const existingItem = cart.find(function(item){
+            return item.code === productCode;
+        });
+
+        const stock = Number(product.quantity);
+
+        if(existingItem){
+
+            if(existingItem.quantity >= stock){
+                alert("Not enough stock!");
+                return;
+            }
+
+            existingItem.quantity++;
+
+        }else{
+
+            if(stock <= 0){
+                alert("Product is out of stock!");
+                return;
+            }
+
+            cart.push({
+            code: product.code,
+            name: product.name,
+            price: Number(
+                String(product.price).replace(/[^0-9.]/g, "")
+            ),
+            quantity: 1
+        });
+    }
+        displayCart();
+    });
+
+    function displayCart(){
+        cartItems.innerHTML = "";
+
+        let subtotal = 0;
+        let totalQuantity = 0;
+
+        if(cart.length === 0){
+
+            cartItems.innerHTML = `
+                <div class = "empty-cart">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                    <p>Your cart is empty</p>
+                </div>
+            `;
+        }
+
+        cart.forEach(function(item){
+
+            const itemTotal = item.price * item.quantity;
+
+            subtotal += itemTotal;
+            totalQuantity +=item.quantity;
+
+            const cartRow = document.createElement("div");
+            cartRow.classList.add("cart-item");
+
+            cartRow.innerHTML = `
+             <div>
+                    <h4>${item.name}</h4>
+                    <p>Rs. ${item.price.toFixed(2)}</p>
+                </div>
+
+                <div class="cart-item-quantity">
+                    <span>${item.quantity}</span>
+                </div>
+
+                <strong>Rs. ${itemTotal.toFixed(2)}</strong>
+            `;
+
+            cartItems.appendChild(cartRow);
+        });
+
+        cartCount.textContent = totalQuantity + " Items";
+
+        cartSubtotal.textContent = "Rs. "+ subtotal.toFixed(2);
+        cartTotal.textContent = "Rs. "+ subtotal.toFixed(2);
+
+    }
+    displayCart();
 }
