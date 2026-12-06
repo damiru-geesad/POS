@@ -1214,3 +1214,137 @@ th{
 .remove-cart-btn:hover i {
     color: white;
 }
+
+
+/* Checkout Modal */
+
+.checkout-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.checkout-modal-content {
+    background: #ffffff;
+    width: 400px;
+    max-width: 90%;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+}
+
+.checkout-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.checkout-header h2 {
+    font-size: 22px;
+    color: #172554;
+}
+
+#closeCheckoutBtn {
+    background: none;
+    border: none;
+    font-size: 28px;
+    cursor: pointer;
+    color: #64748b;
+}
+
+.checkout-details {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.checkout-details div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.checkout-details span,
+.checkout-details label {
+    font-size: 14px;
+    color: #64748b;
+}
+
+.checkout-details strong {
+    font-size: 20px;
+    color: #172554;
+}
+
+#cashReceived {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 16px;
+    outline: none;
+}
+
+#cashReceived:focus {
+    border-color: #2563eb;
+}
+
+#confirmPaymentBtn {
+    width: 100%;
+    padding: 13px;
+    margin-top: 25px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#confirmPaymentBtn:hover {
+    background: #1d4ed8;
+}
+
+/* Discount Input */
+
+.discount-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.discount-row label {
+    font-size: 14px;
+    color: #64748b;
+    font-weight: 500;
+}
+
+#discountInput {
+    width: 150px;
+    padding: 9px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 14px;
+    text-align: left;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#discountInput:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+#discountInput::-webkit-inner-spin-button,
+#discountInput::-webkit-outer-spin-button {
+    opacity: 1;
+}
