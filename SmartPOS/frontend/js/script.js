@@ -361,6 +361,28 @@ if(posProductList){
 
 }
 
+const posSearch = document.getElementById("posSearch");
+if(posSearch && posProductList){
+    posSearch.addEventListener("input",function(){
+        const searchValue = posSearch.value.toLowerCase();
+        const productCards = posProductList.querySelectorAll(".pos-product-card");
+
+        productCards.forEach(function(card){
+            const productName =card.querySelector("h4").textContent.toLocaleLowerCase();
+            const productCode = card.querySelector("p").textContent.toLocaleLowerCase();
+
+            if(
+                productName.includes(searchValue) || productCode.includes(searchValue)
+            ){
+                card.style.display ="";
+            }else{
+                card.style.display ="none";
+            }
+        });
+    });
+}
+
+
 // POS Page - shopping cart
 
 if (posProductList){
