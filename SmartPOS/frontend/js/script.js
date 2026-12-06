@@ -559,9 +559,31 @@ if (closeCheckoutBtn) {
         checkoutModal.style.display = "none";
     });
 }
-// Calculate Cash Balance
+
+ // Calculate Cash Balance
 if (cashReceived) {
     cashReceived.addEventListener("input", function() {
+
+        let total = Number(
+            checkoutTotal.textContent
+                .replace("Rs.", "")
+                .replace(/,/g, "")
+                .trim()
+        );
+
+        let received = Number(cashReceived.value) || 0;
+
+        let balance = received - total;
+
+        if (balance >= 0) {
+            cashBalance.textContent = "Change: Rs. " + balance.toFixed(2);
+        } else {
+            cashBalance.textContent = "Due: Rs. " + Math.abs(balance).toFixed(2);
+        }
+
+    });
+}
+
 
 // Confirm Payment - Validation
 const confirmPaymentBtn = document.getElementById("confirmPaymentBtn");
@@ -578,7 +600,11 @@ if (confirmPaymentBtn) {
 
         const received = Number(cashReceived.value);
 
-        if (cashReceived.value.trim() === "" || !Number.isFinite(received) || received < 0) {
+        if (
+            cashReceived.value.trim() === "" ||
+            !Number.isFinite(received) ||
+            received < 0
+        ) {
             alert("Please enter a valid cash amount!");
             return;
         }
@@ -588,74 +614,54 @@ if (confirmPaymentBtn) {
             return;
         }
 
-        
-// Get latest products from Local Storage
-const products = JSON.parse(
-    localStorage.getItem("products") || "[]"
-);
-
-// Check stock availability again
-for (const item of cart) {
-
-    const product = products.find(function(p) {
-        return p.code === item.code;
-    });
-
-    if (!product || Number(product.quantity) < item.quantity) {
-        alert("Insufficient stock for " + item.name);
-        return;
-    }
-}
-
-// Reduce product stock
-cart.forEach(function(item) {
-
-    const product = products.find(function(p) {
-        return p.code === item.code;
-    });
-
-    product.quantity = Number(product.quantity) - item.quantity;
-
-});
-
-// Save updated stock
-localStorage.setItem("products", JSON.stringify(products));
-
-// Clear cart after successful payment
-cart = [];
-
-if (discountInput) {
-    discountInput.value = 0;
-}
-
-displayCart();
-
-// Close checkout modal
-checkoutModal.style.display = "none";
-
-alert("Payment Successful!");
-
-
-    });
-}
-
-
-        let total = Number(
-            checkoutTotal.textContent.replace("Rs.", "").replace(/,/g, "").trim()
+        // Get latest products
+        const products = JSON.parse(
+            localStorage.getItem("products") || "[]"
         );
 
-        let received = Number(cashReceived.value) || 0;
+        // Check stock availability
+        for (const item of cart) {
 
-        let balance = received - total;
+            const product = products.find(function(p) {
+                return p.code === item.code;
+            });
 
-        if (balance >= 0) {
-    cashBalance.textContent = "Change: Rs. " + balance.toFixed(2);
-} else {
-    cashBalance.textContent = "Due: Rs. " + Math.abs(balance).toFixed(2);
-}
+            if (!product || Number(product.quantity) < item.quantity) {
+                alert("Insufficient stock for " + item.name);
+                return;
+            }
+        }
+
+        // Reduce product stock
+        cart.forEach(function(item) {
+
+            const product = products.find(function(p) {
+                return p.code === item.code;
+            });
+
+            product.quantity = Number(product.quantity) - item.quantity;
+
+        });
+
+        // Save updated stock
+        localStorage.setItem("products", JSON.stringify(products));
+
+        // Clear cart
+        cart = [];
+
+        if (discountInput) {
+            discountInput.value = 0;
+        }
+
+        displayCart();
+
+        checkoutModal.style.display = "none";
+
+        alert("Payment Successful!");
 
     });
 }
+
     // Update total when discount changes
     if (discountInput) {
         discountInput.addEventListener("input", function() {
