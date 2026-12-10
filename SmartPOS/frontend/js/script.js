@@ -776,3 +776,65 @@ localStorage.setItem("sales", JSON.stringify(sales));
         displayCart();
         });
 }
+
+// Transactions Page - Load Sales History
+
+const transactionTableBody = document.getElementById("transactionTableBody");
+
+if (transactionTableBody) {
+
+    function loadTransactions() {
+
+        const sales = JSON.parse(
+            localStorage.getItem("sales") || "[]"
+        );
+
+        transactionTableBody.innerHTML = "";
+
+        sales.forEach(function(sale) {
+
+            const row = document.createElement("tr");
+
+            const saleDate = new Date(sale.date);
+
+            row.innerHTML = `
+                <td>#${sale.invoiceId}</td>
+                <td>${saleDate.toLocaleDateString()}</td>
+                <td>${sale.customer}</td>
+                <td>${sale.paymentMethod}</td>
+                <td>Rs. ${sale.total.toFixed(2)}</td>
+                <td><span class="completed">${sale.status}</span></td>
+                <td>
+                    <button class="view-btn">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                </td>
+            `;
+
+            transactionTableBody.appendChild(row);
+
+        });
+
+    }
+
+    loadTransactions();
+
+    // Update Transaction Statistics
+
+const sales = JSON.parse(
+    localStorage.getItem("sales") || "[]"
+);
+
+document.getElementById("totalTransactions").textContent =
+    sales.length;
+
+document.getElementById("completedTransactions").textContent =
+    sales.filter(sale => sale.status === "Completed").length;
+
+document.getElementById("pendingTransactions").textContent =
+    sales.filter(sale => sale.status === "Pending").length;
+
+document.getElementById("cancelledTransactions").textContent =
+    sales.filter(sale => sale.status === "Cancelled").length;
+
+}
