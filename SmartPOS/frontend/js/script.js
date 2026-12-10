@@ -220,6 +220,7 @@ function saveProducts() {
 
 
 
+
 // Load Products from Local Storage
 
 function loadProducts() {
@@ -645,7 +646,50 @@ if (confirmPaymentBtn) {
 
         // Save updated stock
         localStorage.setItem("products", JSON.stringify(products));
+        // Save Sale History
 
+const subtotal = Number(
+    cartSubtotal.textContent
+        .replace("Rs.", "")
+        .replace(/,/g, "")
+        .trim()
+);
+
+const discount = subtotal - total;
+
+const sale = {
+    invoiceId: "INV" + Date.now(),
+
+    date: new Date().toISOString(),
+
+    customer: "Walk-in Customer",
+
+    paymentMethod: "Cash",
+
+    items: cart.map(function(item) {
+        return {
+            code: item.code,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity
+        };
+    }),
+
+    subtotal: subtotal,
+    discount: discount,
+    total: total,
+    cashReceived: received,
+    change: received - total,
+    status: "Completed"
+};
+
+const sales = JSON.parse(
+    localStorage.getItem("sales") || "[]"
+);
+
+sales.push(sale);
+
+localStorage.setItem("sales", JSON.stringify(sales));
         // Clear cart
         cart = [];
 

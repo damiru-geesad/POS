@@ -97,7 +97,7 @@
                     <i class="fa-solid fa-receipt"></i>
                 </div>
                 <p>Total Transactions</p>
-                <h2>85</h2>
+                <h2 id="totalTransactions">0</h2>
                 <small>All transactions</small>
                 </div>
 
@@ -106,7 +106,7 @@
                       <i class="fa-solid fa-circle-check"></i>
                     </div>
                     <p>Completed</p>
-                    <h2>78</h2>
+                    <h2 id="completedTransactions">0</h2>
                     <small>Successful payments</small>
                 </div>
 
@@ -115,7 +115,7 @@
                         <i class="fa-solid fa-clock"></i>
                     </div>
                     <p>Pending</p>
-                    <h2>5</h2>
+                    <h2 id="pendingTransactions">0</h2>
                     <small>Waiting for payment</small>
                 </div>
 
@@ -124,7 +124,7 @@
                         <i class="fa-solid fa-ban"></i>
                     </div>
                   <p>Cancelled</p>
-                  <h2>2</h2>
+                  <h2 id="cancelledTransactions">0</h2>
                    <small>Cancelled orders</small>
                 </div>
 
@@ -143,16 +143,16 @@
 
                     <div class="search-box">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" placeholder="Search invoice or customer...">
+                        <input type="text" id="transactionSearch" placeholder="Search invoice or customer...">
                     </div>
 
-                    <input type="date" class="date-filter">
+                    <input type="date" id="transactionDateFilter" class="date-filter">
 
-                    <select>
-                        <option>All Status</option>
-                        <option>Completed</option>
-                        <option>Pending</option>
-                        <option>Canceled</option>
+                    <select id="transactionStatusFilter">
+                        <option value="all">All Status</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Cancelled">Cancelled</option>
                     </select>
                 </div>
 
@@ -172,7 +172,7 @@
                             </tr>
                         </thead>
 
-                        <tbody>
+                        <tbody id="transactionTableBody">
                             <tr>
                                 <td>#INV001</td>
                                 <td>23 Nov 2026</td>
