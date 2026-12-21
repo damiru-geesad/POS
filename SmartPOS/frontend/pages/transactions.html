@@ -173,61 +173,6 @@
                         </thead>
 
                         <tbody id="transactionTableBody">
-                            <tr>
-                                <td>#INV001</td>
-                                <td>23 Nov 2026</td>
-                                <td>Customer 01</td>
-                                <td>Cash</td>
-                                <td>Rs. 2,500</td>
-                                <td><span class="completed">Completed</span></td>
-                                <td>
-                                    <button class="view-btn">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td>#INV002</td>
-                                <td>23 Nov 2026</td>
-                                <td>Customer 02</td>
-                                <td>Card</td>
-                                <td>Rs. 4,000</td>
-                                <td><span class="completed">Completed</span></td>
-                                <td>
-                                    <button class="view-btn">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td>#INV003</td>
-                                <td>23 Nov 2026</td>
-                                <td>Customer 03</td>
-                                <td>Cash</td>
-                                <td>Rs. 1,500</td>
-                                <td><span class="pending">Pending</span></td>
-                                <td>
-                                    <button class="view-btn">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td>#INV004</td>
-                                <td>22 Nov 2026</td>
-                                <td>Customer 04</td>
-                                <td>Card</td>
-                                <td>Rs. 3,200</td>
-                                <td><span class="cancelled">Cancelled</span></td>
-                                <td>
-                                    <button class="view-btn">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </button>
-                                </td>
-                            </tr>
                         </tbody>
 
                     </table>
@@ -238,6 +183,16 @@
 
         </main>
 
+    </div>
+
+    <div class="transaction-modal" id="transactionModal" role="dialog" aria-modal="true" aria-labelledby="transactionModalTitle">
+        <div class="transaction-modal-content">
+            <div class="transaction-modal-header">
+                <h2 id="transactionModalTitle">Transaction Details</h2>
+                <button type="button" class="transaction-close-btn" id="closeTransactionModal" aria-label="Close">&times;</button>
+            </div>
+            <div id="transactionDetails"></div>
+        </div>
     </div>
 
     <script src="../js/script.js"></script>

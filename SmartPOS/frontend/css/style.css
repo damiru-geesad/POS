@@ -566,6 +566,12 @@ th{
     color: #dc2626;
 }
 
+.transaction-tools .date-filter {
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+}
+
 .view-btn {
     background: #dbeafe;
     color: #2563eb;
@@ -573,6 +579,65 @@ th{
     padding: 8px 10px;
     border-radius: 5px;
     cursor: pointer;
+    white-space: nowrap;
+}
+
+.view-btn i {
+    margin-right: 4px;
+}
+
+.transaction-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.transaction-modal-content {
+    width: 100%;
+    max-width: 700px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 25px;
+    border-radius: 12px;
+    background: white;
+}
+
+.transaction-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.transaction-close-btn {
+    border: none;
+    background: none;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+#transactionDetails > p {
+    margin: 10px 0;
+}
+
+#transactionDetails h3 {
+    margin: 22px 0 10px;
+}
+
+#transactionDetails table {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+#transactionDetails th,
+#transactionDetails td {
+    padding: 10px;
+    text-align: left;
 }
 
 @media (max-width: 1000px) {

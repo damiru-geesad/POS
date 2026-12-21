@@ -777,64 +777,212 @@ localStorage.setItem("sales", JSON.stringify(sales));
         });
 }
 
-// Transactions Page - Load Sales History
+// Transactions Page - Load, filter, and view saved sales
 
 const transactionTableBody = document.getElementById("transactionTableBody");
 
 if (transactionTableBody) {
+    const transactionSearch = document.getElementById("transactionSearch");
+    const transactionDateFilter = document.getElementById("transactionDateFilter");
+    const transactionStatusFilter = document.getElementById("transactionStatusFilter");
+    const transactionModal = document.getElementById("transactionModal");
+    const transactionDetails = document.getElementById("transactionDetails");
+    const closeTransactionModal = document.getElementById("closeTransactionModal");
 
-    function loadTransactions() {
-
-        const sales = JSON.parse(
-            localStorage.getItem("sales") || "[]"
-        );
-
-        transactionTableBody.innerHTML = "";
-
-        sales.forEach(function(sale) {
-
-            const row = document.createElement("tr");
-
-            const saleDate = new Date(sale.date);
-
-            row.innerHTML = `
-                <td>#${sale.invoiceId}</td>
-                <td>${saleDate.toLocaleDateString()}</td>
-                <td>${sale.customer}</td>
-                <td>${sale.paymentMethod}</td>
-                <td>Rs. ${sale.total.toFixed(2)}</td>
-                <td><span class="completed">${sale.status}</span></td>
-                <td>
-                    <button class="view-btn">
-                        <i class="fa-solid fa-eye"></i>
-                    </button>
-                </td>
-            `;
-
-            transactionTableBody.appendChild(row);
-
-        });
-
+    function getSavedSales() {
+        return JSON.parse(localStorage.getItem("sales") || "[]");
     }
 
-    loadTransactions();
+    function formatTransactionMoney(amount) {
+        const value = Number(amount);
+        return "Rs. " + (Number.isFinite(value) ? value : 0).toFixed(2);
+    }
 
-    // Update Transaction Statistics
+    function formatTransactionDate(dateValue) {
+        const date = new Date(dateValue);
+        return Number.isNaN(date.getTime()) ? "Unknown date" : date.toLocaleString();
+    }
 
-const sales = JSON.parse(
-    localStorage.getItem("sales") || "[]"
-);
+    function getLocalDateKey(dateValue) {
+        const date = new Date(dateValue);
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
 
-document.getElementById("totalTransactions").textContent =
-    sales.length;
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return year + "-" + month + "-" + day;
+    }
 
-document.getElementById("completedTransactions").textContent =
-    sales.filter(sale => sale.status === "Completed").length;
+    function updateTransactionStatistics(sales) {
+        document.getElementById("totalTransactions").textContent = sales.length;
+        document.getElementById("completedTransactions").textContent =
+            sales.filter(sale => sale.status === "Completed").length;
+        document.getElementById("pendingTransactions").textContent =
+            sales.filter(sale => sale.status === "Pending").length;
+        document.getElementById("cancelledTransactions").textContent =
+            sales.filter(sale => sale.status === "Cancelled").length;
+    }
 
-document.getElementById("pendingTransactions").textContent =
-    sales.filter(sale => sale.status === "Pending").length;
+    function addTransactionCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+        return cell;
+    }
 
-document.getElementById("cancelledTransactions").textContent =
-    sales.filter(sale => sale.status === "Cancelled").length;
+    function renderTransactions() {
+        const sales = getSavedSales();
+        const searchValue = transactionSearch.value.trim().toLowerCase();
+        const selectedDate = transactionDateFilter.value;
+        const selectedStatus = transactionStatusFilter.value;
 
+        updateTransactionStatistics(sales);
+        transactionTableBody.innerHTML = "";
+
+        const filteredSales = sales.filter(function(sale) {
+            const matchesSearch =
+                String(sale.invoiceId || "").toLowerCase().includes(searchValue) ||
+                String(sale.customer || "").toLowerCase().includes(searchValue);
+            const matchesDate = !selectedDate || getLocalDateKey(sale.date) === selectedDate;
+            const matchesStatus = selectedStatus === "all" || sale.status === selectedStatus;
+
+            return matchesSearch && matchesDate && matchesStatus;
+        });
+
+        if (filteredSales.length === 0) {
+            const emptyRow = document.createElement("tr");
+            const emptyCell = addTransactionCell(emptyRow, "No transactions found.");
+            emptyCell.colSpan = 7;
+            transactionTableBody.appendChild(emptyRow);
+            return;
+        }
+
+        filteredSales.forEach(function(sale) {
+            const row = document.createElement("tr");
+            row.dataset.invoiceId = sale.invoiceId || "";
+
+            addTransactionCell(row, "#" + (sale.invoiceId || "Unknown"));
+            addTransactionCell(row, formatTransactionDate(sale.date));
+            addTransactionCell(row, sale.customer || "Walk-in Customer");
+            addTransactionCell(row, sale.paymentMethod || "Unknown");
+            addTransactionCell(row, formatTransactionMoney(sale.total));
+
+            const statusCell = document.createElement("td");
+            const statusBadge = document.createElement("span");
+            const statusClass = String(sale.status || "").toLowerCase();
+            statusBadge.className = ["completed", "pending", "cancelled"].includes(statusClass)
+                ? statusClass
+                : "";
+            statusBadge.textContent = sale.status || "Unknown";
+            statusCell.appendChild(statusBadge);
+            row.appendChild(statusCell);
+
+            const actionCell = document.createElement("td");
+            const viewButton = document.createElement("button");
+            viewButton.type = "button";
+            viewButton.className = "view-btn";
+            viewButton.dataset.invoiceId = sale.invoiceId || "";
+            viewButton.innerHTML = '<i class="fa-solid fa-eye" aria-hidden="true"></i> View';
+            actionCell.appendChild(viewButton);
+            row.appendChild(actionCell);
+
+            transactionTableBody.appendChild(row);
+        });
+    }
+
+    function addTransactionDetail(label, value) {
+        const line = document.createElement("p");
+        const labelElement = document.createElement("strong");
+        labelElement.textContent = label + ": ";
+        line.appendChild(labelElement);
+        line.appendChild(document.createTextNode(value));
+        transactionDetails.appendChild(line);
+    }
+
+    function showTransactionDetails(invoiceId) {
+        const sale = getSavedSales().find(function(transaction) {
+            return String(transaction.invoiceId) === invoiceId;
+        });
+
+        if (!sale) {
+            alert("This transaction could not be found in saved sales.");
+            return;
+        }
+
+        transactionDetails.innerHTML = "";
+        addTransactionDetail("Invoice ID", sale.invoiceId || "Unknown");
+        addTransactionDetail("Date", formatTransactionDate(sale.date));
+        addTransactionDetail("Customer", sale.customer || "Walk-in Customer");
+        addTransactionDetail("Payment method", sale.paymentMethod || "Unknown");
+
+        const productsHeading = document.createElement("h3");
+        productsHeading.textContent = "Purchased Products";
+        transactionDetails.appendChild(productsHeading);
+
+        const productsTable = document.createElement("table");
+        const tableHead = document.createElement("thead");
+        const headingRow = document.createElement("tr");
+        ["Product", "Quantity", "Price", "Line Total"].forEach(function(heading) {
+            const cell = document.createElement("th");
+            cell.textContent = heading;
+            headingRow.appendChild(cell);
+        });
+        tableHead.appendChild(headingRow);
+        productsTable.appendChild(tableHead);
+
+        const tableBody = document.createElement("tbody");
+        (Array.isArray(sale.items) ? sale.items : []).forEach(function(item) {
+            const itemRow = document.createElement("tr");
+            addTransactionCell(itemRow, item.name || item.code || "Product");
+            addTransactionCell(itemRow, String(Number(item.quantity) || 0));
+            addTransactionCell(itemRow, formatTransactionMoney(item.price));
+            addTransactionCell(
+                itemRow,
+                formatTransactionMoney(Number(item.price) * Number(item.quantity))
+            );
+            tableBody.appendChild(itemRow);
+        });
+        productsTable.appendChild(tableBody);
+        transactionDetails.appendChild(productsTable);
+
+        addTransactionDetail("Subtotal", formatTransactionMoney(sale.subtotal));
+        addTransactionDetail("Discount", formatTransactionMoney(sale.discount));
+        addTransactionDetail("Total", formatTransactionMoney(sale.total));
+        addTransactionDetail("Cash received", formatTransactionMoney(sale.cashReceived));
+        addTransactionDetail("Change", formatTransactionMoney(sale.change));
+
+        transactionModal.style.display = "flex";
+        closeTransactionModal.focus();
+    }
+
+    transactionSearch.addEventListener("input", renderTransactions);
+    transactionDateFilter.addEventListener("change", renderTransactions);
+    transactionStatusFilter.addEventListener("change", renderTransactions);
+
+    transactionTableBody.addEventListener("click", function(event) {
+        const viewButton = event.target.closest(".view-btn");
+        if (viewButton) {
+            showTransactionDetails(viewButton.dataset.invoiceId);
+        }
+    });
+
+    closeTransactionModal.addEventListener("click", function() {
+        transactionModal.style.display = "none";
+    });
+
+    transactionModal.addEventListener("click", function(event) {
+        if (event.target === transactionModal) {
+            transactionModal.style.display = "none";
+        }
+    });
+
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape" && transactionModal.style.display === "flex") {
+            transactionModal.style.display = "none";
+        }
+    });
+
+    renderTransactions();
 }
