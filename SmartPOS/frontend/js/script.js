@@ -397,10 +397,131 @@ if (posProductList){
     const checkoutBtn = document.getElementById("checkoutBtn");
     const checkoutModal = document.getElementById("checkoutModal");
     const closeCheckoutBtn = document.getElementById("closeCheckoutBtn");
+    const receiptModal = document.getElementById("receiptModal");
+    const receiptContent = document.getElementById("receiptContent");
+    const printReceiptBtn = document.getElementById("printReceiptBtn");
+    const closeReceiptBtn = document.getElementById("closeReceiptBtn");
 
     const checkoutTotal = document.getElementById("checkoutTotal");
     const cashReceived = document.getElementById("cashReceived");
     const cashBalance = document.getElementById("cashBalance");
+
+    function formatReceiptMoney(amount) {
+        const value = Number(amount);
+        return "Rs. " + (Number.isFinite(value) ? value : 0).toFixed(2);
+    }
+
+    function addReceiptInfoRow(container, label, value) {
+        const row = document.createElement("div");
+        row.className = "receipt-info-row";
+
+        const labelElement = document.createElement("span");
+        labelElement.textContent = label;
+
+        const valueElement = document.createElement("strong");
+        valueElement.textContent = value;
+
+        row.appendChild(labelElement);
+        row.appendChild(valueElement);
+        container.appendChild(row);
+    }
+
+    function renderReceipt(sale) {
+        receiptContent.innerHTML = "";
+
+        const shopHeader = document.createElement("header");
+        shopHeader.className = "receipt-shop-header";
+
+        const shopName = document.createElement("h1");
+        shopName.id = "receiptShopName";
+        shopName.textContent = "SmartPOS General Shop";
+
+        const receiptLabel = document.createElement("p");
+        receiptLabel.textContent = "Sales Receipt";
+
+        shopHeader.appendChild(shopName);
+        shopHeader.appendChild(receiptLabel);
+        receiptContent.appendChild(shopHeader);
+
+        const receiptInfo = document.createElement("div");
+        receiptInfo.className = "receipt-info";
+        const receiptDate = new Date(sale.date);
+
+        addReceiptInfoRow(receiptInfo, "Invoice", "#" + sale.invoiceId);
+        addReceiptInfoRow(
+            receiptInfo,
+            "Date & time",
+            Number.isNaN(receiptDate.getTime()) ? "Unknown date" : receiptDate.toLocaleString()
+        );
+        receiptContent.appendChild(receiptInfo);
+
+        const itemsTable = document.createElement("table");
+        itemsTable.className = "receipt-items";
+
+        const tableHead = document.createElement("thead");
+        const headingRow = document.createElement("tr");
+        ["Product", "Qty", "Unit price", "Amount"].forEach(function(heading) {
+            const cell = document.createElement("th");
+            cell.textContent = heading;
+            headingRow.appendChild(cell);
+        });
+        tableHead.appendChild(headingRow);
+        itemsTable.appendChild(tableHead);
+
+        const tableBody = document.createElement("tbody");
+        sale.items.forEach(function(item) {
+            const itemRow = document.createElement("tr");
+            const productName = document.createElement("td");
+            productName.textContent = item.name || item.code || "Product";
+            itemRow.appendChild(productName);
+
+            const quantity = document.createElement("td");
+            quantity.textContent = String(item.quantity);
+            itemRow.appendChild(quantity);
+
+            const unitPrice = document.createElement("td");
+            unitPrice.textContent = formatReceiptMoney(item.price);
+            itemRow.appendChild(unitPrice);
+
+            const lineTotal = document.createElement("td");
+            lineTotal.textContent = formatReceiptMoney(Number(item.price) * Number(item.quantity));
+            itemRow.appendChild(lineTotal);
+            tableBody.appendChild(itemRow);
+        });
+        itemsTable.appendChild(tableBody);
+        receiptContent.appendChild(itemsTable);
+
+        const totals = document.createElement("div");
+        totals.className = "receipt-totals";
+        addReceiptInfoRow(totals, "Subtotal", formatReceiptMoney(sale.subtotal));
+        addReceiptInfoRow(totals, "Discount", formatReceiptMoney(sale.discount));
+        addReceiptInfoRow(totals, "Total", formatReceiptMoney(sale.total));
+        addReceiptInfoRow(totals, "Cash received", formatReceiptMoney(sale.cashReceived));
+        addReceiptInfoRow(totals, "Change", formatReceiptMoney(sale.change));
+        receiptContent.appendChild(totals);
+
+        const receiptFooter = document.createElement("p");
+        receiptFooter.className = "receipt-footer";
+        receiptFooter.textContent = "Thank you for shopping with us!";
+        receiptContent.appendChild(receiptFooter);
+    }
+
+    if (printReceiptBtn) {
+        printReceiptBtn.addEventListener("click", function() {
+            document.body.classList.add("printing-receipt");
+            try {
+                window.print();
+            } finally {
+                document.body.classList.remove("printing-receipt");
+            }
+        });
+    }
+
+    if (closeReceiptBtn) {
+        closeReceiptBtn.addEventListener("click", function() {
+            receiptModal.style.display = "none";
+        });
+    }
 
     posProductList.addEventListener("click", function(event){
 
@@ -702,6 +823,8 @@ localStorage.setItem("sales", JSON.stringify(sales));
         checkoutModal.style.display = "none";
 
         alert("Payment Successful!");
+        renderReceipt(sale);
+        receiptModal.style.display = "flex";
 
     });
 }
