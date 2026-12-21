@@ -374,18 +374,21 @@ th{
     margin-bottom: 30px;
 }
 
-.inventory-content {
+.inventory-content,
+.inventory-section {
     background: white;
     padding: 25px;
     border-radius: 12px;
     box-shadow: 0 2px 10px rgba(0,0,0,0.04);
 }
 
-.inventory-content .section-header {
+.inventory-content .section-header,
+.inventory-section .section-header {
     align-items: center;
 }
 
-.inventory-content .section-header p {
+.inventory-content .section-header p,
+.inventory-section .section-header p {
     color: #777;
     margin-top: 8px;
 }

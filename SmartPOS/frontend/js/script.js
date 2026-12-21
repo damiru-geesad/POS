@@ -986,3 +986,125 @@ if (transactionTableBody) {
 
     renderTransactions();
 }
+
+// Inventory Page - Load and filter products from localStorage
+
+const inventoryTableBody = document.getElementById("inventoryTableBody");
+
+if (inventoryTableBody) {
+    const inventorySearch = document.getElementById("inventorySearch");
+    const inventoryStatusFilter = document.getElementById("inventoryStatusFilter");
+    const lowStockThreshold = 10;
+
+    function getInventoryProducts() {
+        const products = JSON.parse(localStorage.getItem("products") || "[]");
+
+        if (!Array.isArray(products)) {
+            console.error('The "products" item in localStorage must contain an array.');
+            return [];
+        }
+
+        return products;
+    }
+
+    function getAvailableStock(product) {
+        const quantity = Number(product.quantity);
+        return Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+    }
+
+    function getInventoryStockStatus(quantity) {
+        if (quantity === 0) {
+            return { label: "Out of Stock", filterValue: "out-of-stock", className: "stock-out" };
+        }
+
+        if (quantity <= lowStockThreshold) {
+            return { label: "Low Stock", filterValue: "low-stock", className: "stock-low" };
+        }
+
+        return { label: "In Stock", filterValue: "in-stock", className: "stock-in" };
+    }
+
+    function addInventoryCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+    }
+
+    function renderInventory() {
+        const products = getInventoryProducts();
+        const searchValue = inventorySearch.value.trim().toLowerCase();
+        const selectedStatus = inventoryStatusFilter.value;
+
+        const totalStockUnits = products.reduce(function(total, product) {
+            return total + getAvailableStock(product);
+        }, 0);
+
+        document.getElementById("inventoryTotalProducts").textContent = products.length;
+        document.getElementById("inventoryTotalStockUnits").textContent = totalStockUnits;
+        document.getElementById("inventoryLowStockProducts").textContent =
+            products.filter(function(product) {
+                const quantity = getAvailableStock(product);
+                return quantity > 0 && quantity <= lowStockThreshold;
+            }).length;
+        document.getElementById("inventoryOutOfStockProducts").textContent =
+            products.filter(function(product) {
+                return getAvailableStock(product) === 0;
+            }).length;
+
+        inventoryTableBody.innerHTML = "";
+
+        const matchingProducts = products.filter(function(product) {
+            const code = String(product.code || "").toLowerCase();
+            const name = String(product.name || "").toLowerCase();
+            const status = getInventoryStockStatus(getAvailableStock(product));
+            const matchesSearch = code.includes(searchValue) || name.includes(searchValue);
+            const matchesStatus = selectedStatus === "all" || status.filterValue === selectedStatus;
+
+            return matchesSearch && matchesStatus;
+        });
+
+        if (matchingProducts.length === 0) {
+            const emptyRow = document.createElement("tr");
+            const emptyCell = document.createElement("td");
+            emptyCell.colSpan = 5;
+            emptyCell.textContent = products.length === 0
+                ? "No products in inventory."
+                : "No products match your search.";
+            emptyRow.appendChild(emptyCell);
+            inventoryTableBody.appendChild(emptyRow);
+            return;
+        }
+
+        matchingProducts.forEach(function(product) {
+            const quantity = getAvailableStock(product);
+            const status = getInventoryStockStatus(quantity);
+            const row = document.createElement("tr");
+            const statusCell = document.createElement("td");
+            const statusBadge = document.createElement("span");
+
+            addInventoryCell(row, String(product.code || ""));
+            addInventoryCell(row, String(product.name || "Unnamed product"));
+            addInventoryCell(row, String(product.category || "Uncategorized"));
+            addInventoryCell(row, String(quantity));
+
+            statusBadge.className = status.className;
+            statusBadge.textContent = status.label;
+            statusCell.appendChild(statusBadge);
+            row.appendChild(statusCell);
+            inventoryTableBody.appendChild(row);
+        });
+    }
+
+    inventorySearch.addEventListener("input", renderInventory);
+    inventoryStatusFilter.addEventListener("change", renderInventory);
+
+    window.addEventListener("storage", function(event) {
+        if (event.key === "products" || event.key === null) {
+            renderInventory();
+        }
+    });
+
+    window.addEventListener("pageshow", renderInventory);
+
+    renderInventory();
+}

@@ -98,9 +98,9 @@
                         <i class="fa-solid fa-boxes-stacked"></i>
                     </div>
 
-                    <p>Total Stock Items</p>
-                    <h2>250</h2>
-                    <small>All Products</small>
+                    <p>Total Products</p>
+                    <h2 id="inventoryTotalProducts">0</h2>
+                    <small>All products</small>
                 </div>
 
                 <div class="card">
@@ -108,9 +108,9 @@
                         <i class="fa-solid fa-check-circle"></i>
                     </div>
 
-                    <p>In Stock</p>
-                    <h2>220</h2>
-                    <small>Available products</small>
+                    <p>Total Stock Units</p>
+                    <h2 id="inventoryTotalStockUnits">0</h2>
+                    <small>Available units</small>
                 </div>
 
                 <div class="card">
@@ -118,9 +118,9 @@
                         <i class="fa-solid fa-triangle-exclamation"></i>
                     </div>
 
-                    <p>Low Stock</p>
-                    <h2>20</h2>
-                    <small>Need resocking</small>
+                    <p>Low Stock Products</p>
+                    <h2 id="inventoryLowStockProducts">0</h2>
+                    <small>Need restocking</small>
                 </div>
 
                 <div class="card">
@@ -128,8 +128,8 @@
                         <i class="fa-solid fa-circle-xmark"></i>
                     </div>
 
-                    <p>Out of Stock</p>
-                    <h2>10</h2>
+                    <p>Out of Stock Products</p>
+                    <h2 id="inventoryOutOfStockProducts">0</h2>
                     <small>Unavailable products</small>
                 </div>
             </section>
@@ -152,14 +152,14 @@
 
                     <div class="search-box">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" placeholder="Search products...">
+                        <input type="text" id="inventorySearch" placeholder="Search by name or product code...">
                     </div>
 
-                    <select>
-                        <option>All Stock Status</option>
-                        <option>In Stock</option>
-                        <option>Low Stock</option>
-                        <option>Out of Stock</option>
+                    <select id="inventoryStatusFilter">
+                        <option value="all">All Stock Status</option>
+                        <option value="in-stock">In Stock</option>
+                        <option value="low-stock">Low Stock</option>
+                        <option value="out-of-stock">Out of Stock</option>
                     </select>
                 </div>
 
@@ -169,48 +169,15 @@
 
                         <thead>
                             <tr>
-                                <th>Product ID</th>
+                                <th>Product Code</th>
                                 <th>Product Name</th>
                                 <th>Category</th>
-                                <th>Quantity</th>
+                                <th>Available Stock</th>
                                 <th>Stock Status</th>
                             </tr>
                         </thead>
 
-                        <tbody>
-
-                            <tr>
-                                <td>PRD001</td>
-                                <td>Rice 1kg</td>
-                                <td>Food</td>
-                                <td>50</td>
-                                <td><span class="stock-in">In Stock</span></td>
-                            </tr>
-
-                            <tr>
-                                <td>PRD002</td>
-                                <td>Milk 1L</td>
-                                <td>Drinks</td>
-                                <td>5</td>
-                                <td><span class="stock-low">Low Stock</span></td>
-                            </tr>
-
-                            <tr>
-                                <td>PRD003</td>
-                                <td>Bread</td>
-                                <td>Food</td>
-                                <td>0</td>
-                                <td><span class="stock-out">Out of Stock</span></td>
-                            </tr>
-
-                            <tr>
-                                <td>PRD004</td>
-                                <td>Soft Drink</td>
-                                <td>Drinks</td>
-                                <td>35</td>
-                                <td><span class="stock-in">In Stock</span></td>
-                            </tr>
-
+                        <tbody id="inventoryTableBody">
                         </tbody>
 
                     </table>
