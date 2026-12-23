@@ -88,50 +88,59 @@
                 </div>
             </header>
 
-            <section class="stats">
+            <section class="stats dashboard-stats" id="dashboardStats">
 
                 <div class="card">
                     <div class="card-icon blue">
                         <i class="fa-solid fa-sack-dollar"></i>
                     </div>
-                    <p>Total Sales</p>
-                    <h2>Rs. 45,000</h2>
-                    <small>Today's sales</small>
+                    <p>Total Products</p>
+                    <h2 id="dashboardTotalProducts">0</h2>
+                    <small>Products in catalog</small>
                 </div>
 
                 <div class="card">
                     <div class="card-icon green">
+                        <i class="fa-solid fa-receipt"></i>
+                    </div>
+                    <p>Total Sales</p>
+                    <h2 id="dashboardTotalSales">0</h2>
+                    <small>Completed transactions</small>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon orange">
                         <i class="fa-solid fa-money-bill"></i>
                     </div>
                     <p>Total Revenue</p>
-                    <h2>Rs. 120,000</h2>
-                    <small>Total revenue</small>
-                </div>
-
-                 <div class="card">
-                    <div class="card-icon orange">
-                        <i class="fa-solid fa-box"></i>
-                    </div>
-                    <p>Total Products</p>
-                    <h2>250</h2>
-                    <small>Available products</small>
+                    <h2 id="dashboardTotalRevenue">Rs. 0.00</h2>
+                    <small>Completed sales revenue</small>
                 </div>
 
                 <div class="card">
                     <div class="card-icon purple">
-                        <i class="fa-solid fa-receipt"></i>
+                        <i class="fa-solid fa-triangle-exclamation"></i>
                     </div>
-                    <p>Transactions</p>
-                    <h2>85</h2>
-                    <small>Today's orders</small>
+                    <p>Low Stock Products</p>
+                    <h2 id="dashboardLowStock">0</h2>
+                    <small>Need restocking</small>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon red">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                    </div>
+                    <p>Out of Stock Products</p>
+                    <h2 id="dashboardOutOfStock">0</h2>
+                    <small>Unavailable products</small>
                 </div>
             </section>
 
 
             <section class="recent-sales">
                 <div class="section-header">
-                    <h2>Recent Sales</h2>
-                    <button>View All</button>
+                    <h2>Recent Transactions</h2>
+                    <a class="dashboard-link" href="pages/transactions.html">View All</a>
                 </div>
 
                 <table>
@@ -141,38 +150,52 @@
                             <th>Invoice ID</th>
                             <th>Date</th>
                             <th>Customer</th>
-                            <th>Amount</th>
-                            <th>Status</th>
+                            <th>Total Amount</th>
+                            <th>Payment Status</th>
                         </tr>
                     </thead>
 
-                    <tbody>
-                        <tr>
-                            <td>#INV001</td>
-                            <td>19 Nov 2026</td>
-                            <td>Customer 01</td>
-                            <td>Rs. 2,500</td>
-                            <td><span class="paid">Paid</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>#INV002</td>
-                            <td>19 Nov 2026</td>
-                            <td>Customer 02</td>
-                            <td>Rs. 4,000</td>
-                            <td><span class="paid">Paid</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>#INV003</td>
-                            <td>19 Nov 2026</td>
-                            <td>Customer 03</td>
-                            <td>Rs. 1,500</td>
-                            <td><span class="pending">Pending</span></td>
-                        </tr>
-                    </tbody>
-
+                    <tbody id="dashboardRecentTransactionsBody"></tbody>
                 </table>
+            </section>
+
+            <section class="dashboard-panels">
+                <section class="recent-sales dashboard-panel">
+                    <div class="section-header">
+                        <h2>Top Selling Products</h2>
+                    </div>
+                    <div class="dashboard-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Product Code</th>
+                                    <th>Quantity Sold</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboardTopProductsBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="recent-sales dashboard-panel">
+                    <div class="section-header">
+                        <h2>Low Stock Alerts</h2>
+                    </div>
+                    <div class="dashboard-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Product Code</th>
+                                    <th>Available Quantity</th>
+                                    <th>Stock Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboardLowStockBody"></tbody>
+                        </table>
+                    </div>
+                </section>
             </section>
         </main>
     </div>

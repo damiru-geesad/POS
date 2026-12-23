@@ -1499,3 +1499,203 @@ if (salesReportChartCanvas) {
                 renderSalesReport();
     })();
 }
+
+// Dashboard Page - Render live product and completed sales summaries
+const dashboardStats = document.getElementById("dashboardStats");
+
+if (dashboardStats) {
+    (function() {
+        const totalProductsElement = document.getElementById("dashboardTotalProducts");
+        const totalSalesElement = document.getElementById("dashboardTotalSales");
+        const totalRevenueElement = document.getElementById("dashboardTotalRevenue");
+        const lowStockElement = document.getElementById("dashboardLowStock");
+        const outOfStockElement = document.getElementById("dashboardOutOfStock");
+        const recentTransactionsBody = document.getElementById("dashboardRecentTransactionsBody");
+        const topProductsBody = document.getElementById("dashboardTopProductsBody");
+        const lowStockBody = document.getElementById("dashboardLowStockBody");
+
+        function getDashboardData(storageKey) {
+            let data;
+
+            try {
+                data = JSON.parse(localStorage.getItem(storageKey) || "[]");
+            } catch (error) {
+                console.error('Unable to parse the "' + storageKey + '" item in localStorage.', error);
+                return [];
+            }
+
+            if (!Array.isArray(data)) {
+                console.error('The "' + storageKey + '" item in localStorage must contain an array.');
+                return [];
+            }
+
+            return data;
+        }
+
+        function formatDashboardMoney(amount) {
+            const value = Number(amount);
+            return "Rs. " + (Number.isFinite(value) ? value : 0).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatDashboardDate(dateValue) {
+            const date = new Date(dateValue);
+            return Number.isNaN(date.getTime()) ? "Unknown date" : date.toLocaleString();
+        }
+
+        function addDashboardCell(row, value) {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            row.appendChild(cell);
+            return cell;
+        }
+
+        function renderDashboardEmptyRow(tableBody, columnCount, message) {
+            const row = document.createElement("tr");
+            const cell = addDashboardCell(row, message);
+            cell.colSpan = columnCount;
+            tableBody.appendChild(row);
+        }
+
+        function renderDashboard() {
+            const products = getDashboardData("products");
+            const sales = getDashboardData("sales");
+            const validProducts = products.filter(function(product) {
+                return product && typeof product === "object";
+            });
+            const completedSales = sales.filter(function(sale) {
+                return sale && sale.status === "Completed";
+            });
+            const totalRevenue = completedSales.reduce(function(total, sale) {
+                const saleTotal = Number(sale.total);
+                return total + (Number.isFinite(saleTotal) ? saleTotal : 0);
+            }, 0);
+            const lowStockProducts = validProducts.filter(function(product) {
+                const quantity = getSmartPOSAvailableStock(product);
+                return quantity > 0 && quantity <= LOW_STOCK_THRESHOLD;
+            });
+            const outOfStockProducts = validProducts.filter(function(product) {
+                return getSmartPOSAvailableStock(product) === 0;
+            });
+
+            totalProductsElement.textContent = String(products.length);
+            totalSalesElement.textContent = String(completedSales.length);
+            totalRevenueElement.textContent = formatDashboardMoney(totalRevenue);
+            lowStockElement.textContent = String(lowStockProducts.length);
+            outOfStockElement.textContent = String(outOfStockProducts.length);
+
+            recentTransactionsBody.innerHTML = "";
+            completedSales
+                .slice()
+                .sort(function(firstSale, secondSale) {
+                    const firstDate = new Date(firstSale.date).getTime();
+                    const secondDate = new Date(secondSale.date).getTime();
+                    const firstTime = Number.isFinite(firstDate) ? firstDate : 0;
+                    const secondTime = Number.isFinite(secondDate) ? secondDate : 0;
+                    return secondTime - firstTime;
+                })
+                .slice(0, 5)
+                .forEach(function(sale) {
+                    const row = document.createElement("tr");
+                    addDashboardCell(row, "#" + String(sale.invoiceId || "Unknown"));
+                    addDashboardCell(row, formatDashboardDate(sale.date));
+                    addDashboardCell(row, sale.customer || "Walk-in Customer");
+                    addDashboardCell(row, formatDashboardMoney(sale.total));
+
+                    const statusCell = document.createElement("td");
+                    const statusBadge = document.createElement("span");
+                    statusBadge.className = "completed";
+                    statusBadge.textContent = sale.status;
+                    statusCell.appendChild(statusBadge);
+                    row.appendChild(statusCell);
+                    recentTransactionsBody.appendChild(row);
+                });
+
+            if (completedSales.length === 0) {
+                renderDashboardEmptyRow(recentTransactionsBody, 5, "No completed transactions.");
+            }
+
+            const productSales = new Map();
+            completedSales.forEach(function(sale) {
+                const items = Array.isArray(sale.items) ? sale.items : [];
+                items.forEach(function(item) {
+                    if (!item || typeof item !== "object") {
+                        return;
+                    }
+
+                    const quantity = Number(item.quantity);
+                    if (!Number.isFinite(quantity) || quantity <= 0) {
+                        return;
+                    }
+
+                    const code = String(item.code || "");
+                    const name = String(item.name || "Unnamed product");
+                    const key = code ? "code:" + code : "name:" + name;
+                    const product = productSales.get(key) || {
+                        name: name,
+                        code: code,
+                        quantity: 0
+                    };
+                    product.quantity += quantity;
+                    productSales.set(key, product);
+                });
+            });
+
+            const topProducts = Array.from(productSales.values())
+                .sort(function(firstProduct, secondProduct) {
+                    return secondProduct.quantity - firstProduct.quantity ||
+                        firstProduct.name.localeCompare(secondProduct.name);
+                })
+                .slice(0, 5);
+            topProductsBody.innerHTML = "";
+            topProducts.forEach(function(product) {
+                const row = document.createElement("tr");
+                addDashboardCell(row, product.name);
+                addDashboardCell(row, product.code || "-");
+                addDashboardCell(row, product.quantity);
+                topProductsBody.appendChild(row);
+            });
+            if (topProducts.length === 0) {
+                renderDashboardEmptyRow(topProductsBody, 3, "No completed product sales.");
+            }
+
+            const stockAlerts = lowStockProducts.concat(outOfStockProducts)
+                .sort(function(firstProduct, secondProduct) {
+                    return getSmartPOSAvailableStock(firstProduct) -
+                        getSmartPOSAvailableStock(secondProduct);
+                });
+            lowStockBody.innerHTML = "";
+            stockAlerts.forEach(function(product) {
+                const quantity = getSmartPOSAvailableStock(product);
+                const row = document.createElement("tr");
+                addDashboardCell(row, product.name || "Unnamed product");
+                addDashboardCell(row, product.code || "-");
+                addDashboardCell(row, quantity);
+
+                const statusCell = document.createElement("td");
+                const statusBadge = document.createElement("span");
+                const isOutOfStock = quantity === 0;
+                statusBadge.className = isOutOfStock ? "stock-out" : "stock-low";
+                statusBadge.textContent = isOutOfStock ? "Out of Stock" : "Low Stock";
+                statusCell.appendChild(statusBadge);
+                row.appendChild(statusCell);
+                lowStockBody.appendChild(row);
+            });
+            if (stockAlerts.length === 0) {
+                renderDashboardEmptyRow(lowStockBody, 4, "No low or out-of-stock products.");
+            }
+        }
+
+        window.addEventListener("storage", function(event) {
+            if (event.key === "products" || event.key === "sales" || event.key === null) {
+                renderDashboard();
+            }
+        });
+        window.addEventListener("pageshow", renderDashboard);
+        window.addEventListener("focus", renderDashboard);
+
+        renderDashboard();
+    })();
+}
