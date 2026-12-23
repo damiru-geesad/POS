@@ -1110,6 +1110,13 @@ if (transactionTableBody) {
     renderTransactions();
 }
 
+const LOW_STOCK_THRESHOLD = 10;
+
+function getSmartPOSAvailableStock(product) {
+    const quantity = Number(product && product.quantity);
+    return Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+}
+
 // Inventory Page - Load and filter products from localStorage
 
 const inventoryTableBody = document.getElementById("inventoryTableBody");
@@ -1117,7 +1124,6 @@ const inventoryTableBody = document.getElementById("inventoryTableBody");
 if (inventoryTableBody) {
     const inventorySearch = document.getElementById("inventorySearch");
     const inventoryStatusFilter = document.getElementById("inventoryStatusFilter");
-    const lowStockThreshold = 10;
 
     function getInventoryProducts() {
         const products = JSON.parse(localStorage.getItem("products") || "[]");
@@ -1130,17 +1136,12 @@ if (inventoryTableBody) {
         return products;
     }
 
-    function getAvailableStock(product) {
-        const quantity = Number(product.quantity);
-        return Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
-    }
-
     function getInventoryStockStatus(quantity) {
         if (quantity === 0) {
             return { label: "Out of Stock", filterValue: "out-of-stock", className: "stock-out" };
         }
 
-        if (quantity <= lowStockThreshold) {
+        if (quantity <= LOW_STOCK_THRESHOLD) {
             return { label: "Low Stock", filterValue: "low-stock", className: "stock-low" };
         }
 
@@ -1159,19 +1160,19 @@ if (inventoryTableBody) {
         const selectedStatus = inventoryStatusFilter.value;
 
         const totalStockUnits = products.reduce(function(total, product) {
-            return total + getAvailableStock(product);
+            return total + getSmartPOSAvailableStock(product);
         }, 0);
 
         document.getElementById("inventoryTotalProducts").textContent = products.length;
         document.getElementById("inventoryTotalStockUnits").textContent = totalStockUnits;
         document.getElementById("inventoryLowStockProducts").textContent =
             products.filter(function(product) {
-                const quantity = getAvailableStock(product);
-                return quantity > 0 && quantity <= lowStockThreshold;
+                const quantity = getSmartPOSAvailableStock(product);
+                return quantity > 0 && quantity <= LOW_STOCK_THRESHOLD;
             }).length;
         document.getElementById("inventoryOutOfStockProducts").textContent =
             products.filter(function(product) {
-                return getAvailableStock(product) === 0;
+                return getSmartPOSAvailableStock(product) === 0;
             }).length;
 
         inventoryTableBody.innerHTML = "";
@@ -1179,7 +1180,7 @@ if (inventoryTableBody) {
         const matchingProducts = products.filter(function(product) {
             const code = String(product.code || "").toLowerCase();
             const name = String(product.name || "").toLowerCase();
-            const status = getInventoryStockStatus(getAvailableStock(product));
+            const status = getInventoryStockStatus(getSmartPOSAvailableStock(product));
             const matchesSearch = code.includes(searchValue) || name.includes(searchValue);
             const matchesStatus = selectedStatus === "all" || status.filterValue === selectedStatus;
 
@@ -1199,7 +1200,7 @@ if (inventoryTableBody) {
         }
 
         matchingProducts.forEach(function(product) {
-            const quantity = getAvailableStock(product);
+            const quantity = getSmartPOSAvailableStock(product);
             const status = getInventoryStockStatus(quantity);
             const row = document.createElement("tr");
             const statusCell = document.createElement("td");
