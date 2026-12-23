@@ -476,29 +476,73 @@ th{
     background: white;
 }
 
-.sales-chart-placeholder{
-    min-height: 300px;
-    margin-top: 20px;
-    border: 1px dashed #ccc ;
-    border-radius: 10px;
-    display: flex;
-    flex-direction: column;
+.report-controls {
     align-items: center;
-    justify-content: center;
-    color: #888;
+    gap: 20px;
+}
+
+.report-date-filters {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
     gap: 12px;
 }
 
-.sales-chart-placeholder i{
-    font-size: 45px;
-    color: #2563eb;
+.report-date-filters label,
+.report-chart-header label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #555;
+    font-size: 13px;
 }
-.sales-chart-placeholder h3{
-    color: #333;
+
+.report-date-filters input {
+    padding: 9px 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: white;
+    font: inherit;
 }
-.top-products h2{
+
+.report-clear-filter {
+    padding: 10px 14px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+}
+
+.report-clear-filter:hover {
+    background: #f3f4f6;
+}
+
+.report-message {
+    min-height: 20px;
+    margin: -10px 0 16px;
+    color: #666;
+    font-size: 14px;
+}
+
+.report-chart-header {
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.report-chart-header h3 {
+    margin-bottom: 5px;
+}
+
+.sales-chart-container {
+    position: relative;
+    height: 320px;
+    width: 100%;
+}
+
+.report-period h2 {
     margin-bottom: 20px;
 }
+
 .report-table{
     overflow-x: auto;
 }
@@ -512,6 +556,20 @@ th{
 @media (max-width:650px){
     .report-stats{
         grid-template-columns: 1fr;
+    }
+
+    .report-controls {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-date-filters {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .sales-chart-container {
+        height: 260px;
     }
 }
 

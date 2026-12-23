@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inventory | SmartPOS</title>
+    <title>Sales Reports | SmartPOS</title>
 
     <link rel="stylesheet" href="../css/style.css">
 
@@ -96,8 +96,8 @@
                         <i class="fa-solid fa-sack-dollar"></i>
                     </div>
 
-                    <p>Total Sales</p>
-                    <h2>Rs. 125,000</h2>
+                    <p>Total Sales Revenue</p>
+                    <h2 id="reportTotalRevenue">Rs. 0.00</h2>
                     <small>Selected period</small>
                 </div>
 
@@ -105,8 +105,8 @@
                     <div class="card-icon green">
                         <i class="fa-solid fa-receipt"></i>
                     </div>
-                    <p>Total Orders</p>
-                    <h2>320</h2>
+                    <p>Total Transactions</p>
+                    <h2 id="reportTransactionCount">0</h2>
                     <small>Completed transactions</small>
                 </div>
 
@@ -114,8 +114,8 @@
                     <div class="card-icon orange">
                         <i class="fa-solid fa-chart-line"></i>
                     </div>
-                    <p>Average Order</p>
-                    <h2>Rs. 390.63</h2>
+                    <p>Average Transaction Value</p>
+                    <h2 id="reportAverageTransaction">Rs. 0.00</h2>
                     <small>Average sale value</small>
                 </div>
 
@@ -124,73 +124,87 @@
                         <i class="fa-solid fa-box"></i>
                     </div>
                     <p>Products Sold</p>
-                    <h2>580</h2>
+                    <h2 id="reportProductsSold">0</h2>
                     <small>Total units sold</small>
                 </div>
             </section>
 
             <section class="reports-content">
-
-                <div class="section-header">
-
+                <div class="section-header report-controls">
                     <div>
                         <h2>Sales Overview</h2>
-                        <p>Sales performance summary</p>
+                        <p>Filter completed sales by date</p>
                     </div>
-
-                    <select class="report-filter">
-                        <option>Today</option>
-                        <option>This Week</option>
-                        <option>This Month</option>
-                        <option>This Year</option>
-                    </select>
+                    <div class="report-date-filters">
+                        <label>
+                            Start date
+                            <input type="date" id="reportStartDate">
+                        </label>
+                        <label>
+                            End date
+                            <input type="date" id="reportEndDate">
+                        </label>
+                        <button type="button" class="report-clear-filter" id="clearReportFilter">
+                            Clear Filter
+                        </button>
+                    </div>
                 </div>
 
-                <div class="sales-chart-placeholder">
-                    <i class="fa-solid fa-chart-column"></i>
-                    <h3>Sales Chart</h3>
-                    <p>Sales data visualization will appear here</p>
+                <p class="report-message" id="reportMessage" role="status" aria-live="polite"></p>
+
+                <div class="section-header report-chart-header">
+                    <div>
+                        <h3>Sales Revenue</h3>
+                        <p>Revenue from completed transactions</p>
+                    </div>
+                    <label>
+                        Chart period
+                        <select class="report-filter" id="reportChartPeriod">
+                            <option value="daily">Daily</option>
+                            <option value="monthly">Monthly</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="sales-chart-container">
+                    <canvas id="salesReportChart" role="img" aria-label="Sales revenue chart"></canvas>
                 </div>
             </section>
 
-            <div class="reports-content top-products">
-                <h2>Top Selling Products</h2>
-
+            <section class="reports-content report-period">
+                <h2>Daily Sales Report</h2>
                 <div class="report-table">
                     <table>
                         <thead>
                             <tr>
-                                <th>Products</th>
-                                <th>Uniys Sold</th>
-                                <th>Totol Sales</th>
+                                <th>Date</th>
+                                <th>Transactions</th>
+                                <th>Revenue</th>
                             </tr>
                         </thead>
-
-                        <tbody>
-                             <tr>
-                            <td>Rice 1kg</td>
-                            <td>120</td>
-                            <td>Rs. 30,000</td>
-                        </tr>
-
-                        <tr>
-                            <td>Milk 1L</td>
-                            <td>95</td>
-                            <td>Rs. 42,750</td>
-                        </tr>
-
-                        <tr>
-                            <td>Bread</td>
-                            <td>80</td>
-                            <td>Rs. 14,400</td>
-                        </tr>
-                        </tbody>
+                        <tbody id="dailySalesTableBody"></tbody>
                     </table>
                 </div>
-            </div>
+            </section>
+
+            <section class="reports-content report-period">
+                <h2>Monthly Sales Report</h2>
+                <div class="report-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                <th>Transactions</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monthlySalesTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
         </main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../js/script.js"></script>
 </body>
 </html>

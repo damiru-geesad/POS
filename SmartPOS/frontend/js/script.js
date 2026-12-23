@@ -1231,3 +1231,270 @@ if (inventoryTableBody) {
 
     renderInventory();
 }
+
+// Sales Reports Page - Aggregate completed sales for the selected date range
+const salesReportChartCanvas = document.getElementById("salesReportChart");
+
+if (salesReportChartCanvas) {
+    (function() {
+                const totalRevenueElement = document.getElementById("reportTotalRevenue");
+                const transactionCountElement = document.getElementById("reportTransactionCount");
+                const productsSoldElement = document.getElementById("reportProductsSold");
+                const averageTransactionElement = document.getElementById("reportAverageTransaction");
+                const startDateInput = document.getElementById("reportStartDate");
+                const endDateInput = document.getElementById("reportEndDate");
+                const clearFilterButton = document.getElementById("clearReportFilter");
+                const chartPeriodSelect = document.getElementById("reportChartPeriod");
+                const reportMessage = document.getElementById("reportMessage");
+                const dailyTableBody = document.getElementById("dailySalesTableBody");
+                const monthlyTableBody = document.getElementById("monthlySalesTableBody");
+                let salesChart = null;
+                let reportDataError = "";
+
+                function getSavedReportSales() {
+                    let savedSales;
+                    reportDataError = "";
+
+                    try {
+                        savedSales = JSON.parse(localStorage.getItem("sales") || "[]");
+                    } catch (error) {
+                        console.error('Unable to parse the "sales" item in localStorage.', error);
+                        reportDataError = "Sales data could not be read.";
+                        return [];
+                    }
+
+                    if (!Array.isArray(savedSales)) {
+                        console.error('The "sales" item in localStorage must contain an array.');
+                        reportDataError = "Sales data has an invalid format.";
+                        return [];
+                    }
+
+                    return savedSales;
+                }
+
+                function getReportDateKey(dateValue) {
+                    const date = new Date(dateValue);
+                    if (Number.isNaN(date.getTime())) {
+                        return "";
+                    }
+
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, "0");
+                    const day = String(date.getDate()).padStart(2, "0");
+                    return year + "-" + month + "-" + day;
+                }
+
+                function formatReportMoney(amount) {
+                    return "Rs. " + amount.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                }
+
+                function formatReportDate(dateKey) {
+                    const date = new Date(dateKey + "T00:00:00");
+                    return date.toLocaleDateString();
+                }
+
+                function formatReportMonth(monthKey) {
+                    const date = new Date(monthKey + "-01T00:00:00");
+                    return date.toLocaleDateString(undefined, {
+                        year: "numeric",
+                        month: "long"
+                    });
+                }
+
+                function addReportTableRow(tableBody, label, transactions, revenue) {
+                    const row = document.createElement("tr");
+                    const dateCell = document.createElement("td");
+                    const transactionsCell = document.createElement("td");
+                    const revenueCell = document.createElement("td");
+
+                    dateCell.textContent = label;
+                    transactionsCell.textContent = String(transactions);
+                    revenueCell.textContent = formatReportMoney(revenue);
+                    row.appendChild(dateCell);
+                    row.appendChild(transactionsCell);
+                    row.appendChild(revenueCell);
+                    tableBody.appendChild(row);
+                }
+
+                function addSalesGroup(groups, key, revenue) {
+                    if (!groups[key]) {
+                        groups[key] = { transactions: 0, revenue: 0 };
+                    }
+                    groups[key].transactions += 1;
+                    groups[key].revenue += revenue;
+                }
+
+                function renderReportTable(tableBody, groups, formatLabel) {
+                    tableBody.innerHTML = "";
+                    const keys = Object.keys(groups).sort();
+
+                    if (keys.length === 0) {
+                        const row = document.createElement("tr");
+                        const cell = document.createElement("td");
+                        cell.colSpan = 3;
+                        cell.textContent = "No completed sales in this period.";
+                        row.appendChild(cell);
+                        tableBody.appendChild(row);
+                        return;
+                    }
+
+                    keys.forEach(function(key) {
+                        addReportTableRow(
+                            tableBody,
+                            formatLabel(key),
+                            groups[key].transactions,
+                            groups[key].revenue
+                        );
+                    });
+                }
+
+                function renderReportChart(groups, period) {
+                    if (typeof Chart === "undefined") {
+                        console.error("Chart.js is unavailable; the sales chart cannot be rendered.");
+                        return;
+                    }
+
+                    const keys = Object.keys(groups).sort();
+                    const labels = keys.map(function(key) {
+                        return period === "monthly" ? formatReportMonth(key) : formatReportDate(key);
+                    });
+                    const revenues = keys.map(function(key) {
+                        return groups[key].revenue;
+                    });
+
+                    if (salesChart) {
+                        salesChart.destroy();
+                    }
+
+                    salesChart = new Chart(salesReportChartCanvas, {
+                        type: "bar",
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: "Revenue",
+                                data: revenues,
+                                backgroundColor: "rgba(37, 99, 235, 0.7)",
+                                borderColor: "#2563eb",
+                                borderWidth: 1,
+                                borderRadius: 5
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            return "Rs. " + Number(value).toLocaleString();
+                                        }
+                                    }
+                                }
+                            },
+                            plugins: {
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            return "Revenue: " + formatReportMoney(context.parsed.y);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                function renderSalesReport() {
+                    const startDate = startDateInput.value;
+                    const endDate = endDateInput.value;
+                    const isInvalidRange = startDate && endDate && startDate > endDate;
+                    const completedSales = getSavedReportSales().filter(function(sale) {
+                        return sale && sale.status === "Completed";
+                    });
+                    const filteredSales = isInvalidRange ? [] : completedSales.filter(function(sale) {
+                        const saleDate = getReportDateKey(sale.date);
+                        if (!saleDate) {
+                            return !startDate && !endDate;
+                        }
+
+                        return (!startDate || saleDate >= startDate) &&
+                            (!endDate || saleDate <= endDate);
+                    });
+
+                    const totalRevenue = filteredSales.reduce(function(total, sale) {
+                        const saleTotal = Number(sale.total);
+                        return total + (Number.isFinite(saleTotal) ? saleTotal : 0);
+                    }, 0);
+                    const totalProductsSold = filteredSales.reduce(function(total, sale) {
+                        const items = Array.isArray(sale.items) ? sale.items : [];
+                        return total + items.reduce(function(itemTotal, item) {
+                            const quantity = Number(item && item.quantity);
+                            return itemTotal + (Number.isFinite(quantity) && quantity > 0 ? quantity : 0);
+                        }, 0);
+                    }, 0);
+
+                    totalRevenueElement.textContent = formatReportMoney(totalRevenue);
+                    transactionCountElement.textContent = String(filteredSales.length);
+                    productsSoldElement.textContent = String(totalProductsSold);
+                    averageTransactionElement.textContent = formatReportMoney(
+                        filteredSales.length ? totalRevenue / filteredSales.length : 0
+                    );
+
+                    const dailyGroups = {};
+                    const monthlyGroups = {};
+
+                    filteredSales.forEach(function(sale) {
+                        const dateKey = getReportDateKey(sale.date);
+                        if (!dateKey) {
+                            return;
+                        }
+
+                        const monthlyKey = dateKey.slice(0, 7);
+                        const saleTotal = Number(sale.total);
+                        const revenue = Number.isFinite(saleTotal) ? saleTotal : 0;
+
+                        addSalesGroup(dailyGroups, dateKey, revenue);
+                        addSalesGroup(monthlyGroups, monthlyKey, revenue);
+                    });
+
+                    renderReportTable(dailyTableBody, dailyGroups, formatReportDate);
+                    renderReportTable(monthlyTableBody, monthlyGroups, formatReportMonth);
+                    renderReportChart(
+                        chartPeriodSelect.value === "monthly" ? monthlyGroups : dailyGroups,
+                        chartPeriodSelect.value
+                    );
+
+                    if (reportDataError) {
+                        reportMessage.textContent = reportDataError;
+                    } else if (isInvalidRange) {
+                        reportMessage.textContent = "Start date must not be after end date.";
+                    } else if (filteredSales.length === 0) {
+                        reportMessage.textContent = "No completed sales found for the selected period.";
+                    } else {
+                        reportMessage.textContent = "";
+                    }
+                }
+
+                startDateInput.addEventListener("change", renderSalesReport);
+                endDateInput.addEventListener("change", renderSalesReport);
+                chartPeriodSelect.addEventListener("change", renderSalesReport);
+                clearFilterButton.addEventListener("click", function() {
+                    startDateInput.value = "";
+                    endDateInput.value = "";
+                    renderSalesReport();
+                });
+
+                window.addEventListener("storage", function(event) {
+                    if (event.key === "sales" || event.key === null) {
+                        renderSalesReport();
+                    }
+                });
+                window.addEventListener("pageshow", renderSalesReport);
+
+                renderSalesReport();
+    })();
+}
