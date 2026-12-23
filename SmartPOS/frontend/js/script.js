@@ -1,4 +1,81 @@
 
+const SMARTPOS_DEFAULT_SETTINGS = {
+    shopName: "SmartPOS General Shop",
+    address: "",
+    phone: "",
+    email: "",
+    currency: "LKR",
+    taxRate: 0,
+    lowStockAlertLevel: 10,
+    receiptHeader: "Sales Receipt",
+    receiptFooter: "Thank you for shopping with us!",
+    showShopDetailsOnReceipt: true,
+    theme: "light"
+};
+
+function getSmartPOSSettings() {
+    let savedSettings;
+
+    try {
+        const storedSettings = localStorage.getItem("settings");
+        savedSettings = storedSettings ? JSON.parse(storedSettings) : {};
+    } catch (error) {
+        console.error('Unable to parse the "settings" item in localStorage.', error);
+        return Object.assign({}, SMARTPOS_DEFAULT_SETTINGS);
+    }
+
+    if (!savedSettings || typeof savedSettings !== "object" || Array.isArray(savedSettings)) {
+        console.error('The "settings" item in localStorage must contain an object.');
+        return Object.assign({}, SMARTPOS_DEFAULT_SETTINGS);
+    }
+
+    const settings = Object.assign({}, SMARTPOS_DEFAULT_SETTINGS, savedSettings);
+    const taxRate = Number(settings.taxRate);
+    const lowStockAlertLevel = Number(settings.lowStockAlertLevel);
+
+    settings.shopName = typeof settings.shopName === "string"
+        ? settings.shopName
+        : SMARTPOS_DEFAULT_SETTINGS.shopName;
+    settings.address = typeof settings.address === "string" ? settings.address : "";
+    settings.phone = typeof settings.phone === "string" ? settings.phone : "";
+    settings.email = typeof settings.email === "string" ? settings.email : "";
+    settings.currency = ["LKR", "USD"].includes(settings.currency) ? settings.currency : "LKR";
+    settings.taxRate = Number.isFinite(taxRate) && taxRate >= 0 && taxRate <= 100
+        ? taxRate
+        : SMARTPOS_DEFAULT_SETTINGS.taxRate;
+    settings.lowStockAlertLevel = Number.isInteger(lowStockAlertLevel) && lowStockAlertLevel >= 0
+        ? lowStockAlertLevel
+        : SMARTPOS_DEFAULT_SETTINGS.lowStockAlertLevel;
+    settings.receiptHeader = typeof settings.receiptHeader === "string"
+        ? settings.receiptHeader
+        : SMARTPOS_DEFAULT_SETTINGS.receiptHeader;
+    settings.receiptFooter = typeof settings.receiptFooter === "string"
+        ? settings.receiptFooter
+        : SMARTPOS_DEFAULT_SETTINGS.receiptFooter;
+    settings.showShopDetailsOnReceipt = typeof settings.showShopDetailsOnReceipt === "boolean"
+        ? settings.showShopDetailsOnReceipt
+        : SMARTPOS_DEFAULT_SETTINGS.showShopDetailsOnReceipt;
+    settings.theme = ["light", "dark"].includes(settings.theme) ? settings.theme : "light";
+
+    return settings;
+}
+
+function getSmartPOSLowStockThreshold() {
+    return getSmartPOSSettings().lowStockAlertLevel;
+}
+
+function applySmartPOSTheme() {
+    document.body.classList.toggle("dark-mode", getSmartPOSSettings().theme === "dark");
+}
+
+applySmartPOSTheme();
+
+window.addEventListener("storage", function(event) {
+    if (event.key === "settings" || event.key === null) {
+        applySmartPOSTheme();
+    }
+});
+
 //Product page (Add , Edit, Delete Btns)
 
 const productTableBody = document.getElementById("productTableBody");
@@ -406,9 +483,10 @@ if (posProductList){
     const cashReceived = document.getElementById("cashReceived");
     const cashBalance = document.getElementById("cashBalance");
 
-    function formatReceiptMoney(amount) {
+    function formatReceiptMoney(amount, currency) {
         const value = Number(amount);
-        return "Rs. " + (Number.isFinite(value) ? value : 0).toFixed(2);
+        const currencyPrefix = currency === "USD" ? "$" : "Rs. ";
+        return currencyPrefix + (Number.isFinite(value) ? value : 0).toFixed(2);
     }
 
     function addReceiptInfoRow(container, label, value) {
@@ -427,6 +505,8 @@ if (posProductList){
     }
 
     function renderReceipt(sale) {
+        const settings = getSmartPOSSettings();
+        const showShopDetails = settings.showShopDetailsOnReceipt;
         receiptContent.innerHTML = "";
 
         const shopHeader = document.createElement("header");
@@ -434,14 +514,38 @@ if (posProductList){
 
         const shopName = document.createElement("h1");
         shopName.id = "receiptShopName";
-        shopName.textContent = "SmartPOS General Shop";
+        shopName.textContent = settings.shopName.trim() || SMARTPOS_DEFAULT_SETTINGS.shopName;
+        shopName.hidden = !showShopDetails;
 
         const receiptLabel = document.createElement("p");
-        receiptLabel.textContent = "Sales Receipt";
+        receiptLabel.textContent = settings.receiptHeader.trim() || "Sales Receipt";
 
         shopHeader.appendChild(shopName);
         shopHeader.appendChild(receiptLabel);
+
+        if (showShopDetails) {
+            const shopDetails = [settings.address, settings.phone, settings.email]
+                .map(function(value) {
+                    return value.trim();
+                })
+                .filter(Boolean);
+
+            if (shopDetails.length > 0) {
+                const detailsElement = document.createElement("p");
+                detailsElement.className = "receipt-shop-details";
+                detailsElement.textContent = shopDetails.join(" | ");
+                shopHeader.appendChild(detailsElement);
+            }
+        }
+
         receiptContent.appendChild(shopHeader);
+        if (showShopDetails) {
+            receiptContent.setAttribute("aria-labelledby", "receiptShopName");
+            receiptContent.removeAttribute("aria-label");
+        } else {
+            receiptContent.removeAttribute("aria-labelledby");
+            receiptContent.setAttribute("aria-label", receiptLabel.textContent);
+        }
 
         const receiptInfo = document.createElement("div");
         receiptInfo.className = "receipt-info";
@@ -480,11 +584,14 @@ if (posProductList){
             itemRow.appendChild(quantity);
 
             const unitPrice = document.createElement("td");
-            unitPrice.textContent = formatReceiptMoney(item.price);
+            unitPrice.textContent = formatReceiptMoney(item.price, settings.currency);
             itemRow.appendChild(unitPrice);
 
             const lineTotal = document.createElement("td");
-            lineTotal.textContent = formatReceiptMoney(Number(item.price) * Number(item.quantity));
+            lineTotal.textContent = formatReceiptMoney(
+                Number(item.price) * Number(item.quantity),
+                settings.currency
+            );
             itemRow.appendChild(lineTotal);
             tableBody.appendChild(itemRow);
         });
@@ -493,17 +600,23 @@ if (posProductList){
 
         const totals = document.createElement("div");
         totals.className = "receipt-totals";
-        addReceiptInfoRow(totals, "Subtotal", formatReceiptMoney(sale.subtotal));
-        addReceiptInfoRow(totals, "Discount", formatReceiptMoney(sale.discount));
-        addReceiptInfoRow(totals, "Total", formatReceiptMoney(sale.total));
-        addReceiptInfoRow(totals, "Cash received", formatReceiptMoney(sale.cashReceived));
-        addReceiptInfoRow(totals, "Change", formatReceiptMoney(sale.change));
+        addReceiptInfoRow(totals, "Subtotal", formatReceiptMoney(sale.subtotal, settings.currency));
+        addReceiptInfoRow(totals, "Discount", formatReceiptMoney(sale.discount, settings.currency));
+        addReceiptInfoRow(totals, "Total", formatReceiptMoney(sale.total, settings.currency));
+        addReceiptInfoRow(
+            totals,
+            "Cash received",
+            formatReceiptMoney(sale.cashReceived, settings.currency)
+        );
+        addReceiptInfoRow(totals, "Change", formatReceiptMoney(sale.change, settings.currency));
         receiptContent.appendChild(totals);
 
-        const receiptFooter = document.createElement("p");
-        receiptFooter.className = "receipt-footer";
-        receiptFooter.textContent = "Thank you for shopping with us!";
-        receiptContent.appendChild(receiptFooter);
+        if (settings.receiptFooter.trim()) {
+            const receiptFooter = document.createElement("p");
+            receiptFooter.className = "receipt-footer";
+            receiptFooter.textContent = settings.receiptFooter;
+            receiptContent.appendChild(receiptFooter);
+        }
     }
 
     if (printReceiptBtn) {
@@ -1110,8 +1223,6 @@ if (transactionTableBody) {
     renderTransactions();
 }
 
-const LOW_STOCK_THRESHOLD = 10;
-
 function getSmartPOSAvailableStock(product) {
     const quantity = Number(product && product.quantity);
     return Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
@@ -1136,12 +1247,12 @@ if (inventoryTableBody) {
         return products;
     }
 
-    function getInventoryStockStatus(quantity) {
+    function getInventoryStockStatus(quantity, lowStockAlertLevel) {
         if (quantity === 0) {
             return { label: "Out of Stock", filterValue: "out-of-stock", className: "stock-out" };
         }
 
-        if (quantity <= LOW_STOCK_THRESHOLD) {
+        if (quantity <= lowStockAlertLevel) {
             return { label: "Low Stock", filterValue: "low-stock", className: "stock-low" };
         }
 
@@ -1158,6 +1269,7 @@ if (inventoryTableBody) {
         const products = getInventoryProducts();
         const searchValue = inventorySearch.value.trim().toLowerCase();
         const selectedStatus = inventoryStatusFilter.value;
+        const lowStockAlertLevel = getSmartPOSLowStockThreshold();
 
         const totalStockUnits = products.reduce(function(total, product) {
             return total + getSmartPOSAvailableStock(product);
@@ -1168,7 +1280,7 @@ if (inventoryTableBody) {
         document.getElementById("inventoryLowStockProducts").textContent =
             products.filter(function(product) {
                 const quantity = getSmartPOSAvailableStock(product);
-                return quantity > 0 && quantity <= LOW_STOCK_THRESHOLD;
+                return quantity > 0 && quantity <= lowStockAlertLevel;
             }).length;
         document.getElementById("inventoryOutOfStockProducts").textContent =
             products.filter(function(product) {
@@ -1180,7 +1292,10 @@ if (inventoryTableBody) {
         const matchingProducts = products.filter(function(product) {
             const code = String(product.code || "").toLowerCase();
             const name = String(product.name || "").toLowerCase();
-            const status = getInventoryStockStatus(getSmartPOSAvailableStock(product));
+            const status = getInventoryStockStatus(
+                getSmartPOSAvailableStock(product),
+                lowStockAlertLevel
+            );
             const matchesSearch = code.includes(searchValue) || name.includes(searchValue);
             const matchesStatus = selectedStatus === "all" || status.filterValue === selectedStatus;
 
@@ -1201,7 +1316,7 @@ if (inventoryTableBody) {
 
         matchingProducts.forEach(function(product) {
             const quantity = getSmartPOSAvailableStock(product);
-            const status = getInventoryStockStatus(quantity);
+            const status = getInventoryStockStatus(quantity, lowStockAlertLevel);
             const row = document.createElement("tr");
             const statusCell = document.createElement("td");
             const statusBadge = document.createElement("span");
@@ -1223,7 +1338,7 @@ if (inventoryTableBody) {
     inventoryStatusFilter.addEventListener("change", renderInventory);
 
     window.addEventListener("storage", function(event) {
-        if (event.key === "products" || event.key === null) {
+        if (event.key === "products" || event.key === "settings" || event.key === null) {
             renderInventory();
         }
     });
@@ -1565,6 +1680,7 @@ if (dashboardStats) {
             const validProducts = products.filter(function(product) {
                 return product && typeof product === "object";
             });
+            const lowStockAlertLevel = getSmartPOSLowStockThreshold();
             const completedSales = sales.filter(function(sale) {
                 return sale && sale.status === "Completed";
             });
@@ -1574,7 +1690,7 @@ if (dashboardStats) {
             }, 0);
             const lowStockProducts = validProducts.filter(function(product) {
                 const quantity = getSmartPOSAvailableStock(product);
-                return quantity > 0 && quantity <= LOW_STOCK_THRESHOLD;
+                return quantity > 0 && quantity <= lowStockAlertLevel;
             });
             const outOfStockProducts = validProducts.filter(function(product) {
                 return getSmartPOSAvailableStock(product) === 0;
@@ -1689,7 +1805,8 @@ if (dashboardStats) {
         }
 
         window.addEventListener("storage", function(event) {
-            if (event.key === "products" || event.key === "sales" || event.key === null) {
+            if (event.key === "products" || event.key === "sales" ||
+                event.key === "settings" || event.key === null) {
                 renderDashboard();
             }
         });
@@ -1697,5 +1814,91 @@ if (dashboardStats) {
         window.addEventListener("focus", renderDashboard);
 
         renderDashboard();
+    })();
+}
+
+// Settings Page - Load and save local preferences
+const settingsForm = document.getElementById("settingsForm");
+
+if (settingsForm) {
+    (function() {
+        const settingsMessage = document.getElementById("settingsMessage");
+        const resetSettingsButton = document.getElementById("resetSettingsBtn");
+
+        function loadSettingsIntoForm() {
+            const settings = getSmartPOSSettings();
+            settingsForm.elements.shopName.value = settings.shopName;
+            settingsForm.elements.address.value = settings.address;
+            settingsForm.elements.phone.value = settings.phone;
+            settingsForm.elements.email.value = settings.email;
+            settingsForm.elements.currency.value = settings.currency;
+            settingsForm.elements.taxRate.value = String(settings.taxRate);
+            settingsForm.elements.lowStockAlertLevel.value = String(settings.lowStockAlertLevel);
+            settingsForm.elements.receiptHeader.value = settings.receiptHeader;
+            settingsForm.elements.receiptFooter.value = settings.receiptFooter;
+            settingsForm.elements.showShopDetailsOnReceipt.checked =
+                settings.showShopDetailsOnReceipt;
+            settingsForm.elements.theme.value = settings.theme;
+        }
+
+        function showSettingsMessage(message, isError) {
+            settingsMessage.textContent = message;
+            settingsMessage.classList.toggle("error", Boolean(isError));
+        }
+
+        function saveSettings(settings) {
+            try {
+                localStorage.setItem("settings", JSON.stringify(settings));
+            } catch (error) {
+                console.error('Unable to save the "settings" item in localStorage.', error);
+                showSettingsMessage("Settings could not be saved in this browser.", true);
+                return false;
+            }
+
+            applySmartPOSTheme();
+            showSettingsMessage("Settings saved successfully.", false);
+            return true;
+        }
+
+        settingsForm.addEventListener("submit", function(event) {
+            event.preventDefault();
+            if (!settingsForm.reportValidity()) {
+                return;
+            }
+
+            saveSettings({
+                shopName: settingsForm.elements.shopName.value.trim(),
+                address: settingsForm.elements.address.value.trim(),
+                phone: settingsForm.elements.phone.value.trim(),
+                email: settingsForm.elements.email.value.trim(),
+                currency: settingsForm.elements.currency.value,
+                taxRate: Number(settingsForm.elements.taxRate.value),
+                lowStockAlertLevel: Number(settingsForm.elements.lowStockAlertLevel.value),
+                receiptHeader: settingsForm.elements.receiptHeader.value.trim(),
+                receiptFooter: settingsForm.elements.receiptFooter.value.trim(),
+                showShopDetailsOnReceipt:
+                    settingsForm.elements.showShopDetailsOnReceipt.checked,
+                theme: settingsForm.elements.theme.value
+            });
+        });
+
+        resetSettingsButton.addEventListener("click", function() {
+            if (!window.confirm("Reset all settings to their defaults?")) {
+                return;
+            }
+
+            if (saveSettings(Object.assign({}, SMARTPOS_DEFAULT_SETTINGS))) {
+                loadSettingsIntoForm();
+            }
+        });
+
+        window.addEventListener("storage", function(event) {
+            if (event.key === "settings" || event.key === null) {
+                loadSettingsIntoForm();
+                showSettingsMessage("", false);
+            }
+        });
+
+        loadSettingsIntoForm();
     })();
 }

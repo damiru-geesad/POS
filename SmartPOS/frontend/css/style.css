@@ -1765,3 +1765,146 @@ body:has(#receiptModal[style*="display: flex"]) {
         grid-template-columns: 1fr;
     }
 }
+
+.settings-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.settings-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    grid-column: 1 / -1;
+    cursor: pointer;
+}
+
+.settings-toggle input {
+    width: 18px;
+    height: 18px;
+}
+
+.reset-settings-btn {
+    padding: 12px 20px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: white;
+    color: #333;
+    cursor: pointer;
+}
+
+.reset-settings-btn:hover {
+    background: #f3f4f6;
+}
+
+.settings-message {
+    min-height: 20px;
+    color: #15803d;
+}
+
+.settings-message.error {
+    color: #dc2626;
+}
+
+.receipt-shop-details {
+    margin-top: 6px;
+    font-size: 12px;
+}
+
+body.dark-mode {
+    background: #0f172a;
+    color: #e2e8f0;
+}
+
+body.dark-mode h1,
+body.dark-mode h2,
+body.dark-mode h3,
+body.dark-mode h4,
+body.dark-mode .settings-section h3 {
+    color: #f8fafc;
+}
+
+body.dark-mode .card,
+body.dark-mode .recent-sales,
+body.dark-mode .settings-section,
+body.dark-mode .reports-content,
+body.dark-mode .transactions-content,
+body.dark-mode .inventory-content,
+body.dark-mode .inventory-section,
+body.dark-mode .products-content,
+body.dark-mode .product-table,
+body.dark-mode .pos-content,
+body.dark-mode .pos-products,
+body.dark-mode .pos-cart,
+body.dark-mode .pos-product-card,
+body.dark-mode .cart-item,
+body.dark-mode .cart-summary,
+body.dark-mode .modal-content,
+body.dark-mode .transaction-modal-content,
+body.dark-mode .checkout-modal-content,
+body.dark-mode .receipt-modal-content {
+    background: #1e293b;
+    color: #e2e8f0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+body.dark-mode .header p,
+body.dark-mode .profile,
+body.dark-mode .card p,
+body.dark-mode .card small,
+body.dark-mode th,
+body.dark-mode .form-group label,
+body.dark-mode .settings-toggle,
+body.dark-mode .settings-section p,
+body.dark-mode .section-header p,
+body.dark-mode .pos-products-header h3,
+body.dark-mode .cart-header h3,
+body.dark-mode .pos-product-card h4,
+body.dark-mode .pos-product-card p,
+body.dark-mode .checkout-details span,
+body.dark-mode .checkout-details label {
+    color: #cbd5e1;
+}
+
+body.dark-mode td,
+body.dark-mode th {
+    border-color: #334155;
+}
+
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea,
+body.dark-mode .reset-settings-btn,
+body.dark-mode .report-clear-filter {
+    border-color: #475569;
+    background-color: #0f172a;
+    color: #e2e8f0;
+}
+
+body.dark-mode input::placeholder {
+    color: #94a3b8;
+}
+
+body.dark-mode .reset-settings-btn:hover,
+body.dark-mode .report-clear-filter:hover {
+    background-color: #334155;
+}
+
+body.dark-mode .receipt-paper {
+    background: white;
+    color: #0f172a;
+}
+
+body.dark-mode .receipt-paper h1,
+body.dark-mode .receipt-paper h2,
+body.dark-mode .receipt-paper h3,
+body.dark-mode .receipt-paper h4 {
+    color: #0f172a;
+}
+
+body.dark-mode .receipt-paper .receipt-shop-header p,
+body.dark-mode .receipt-paper .receipt-footer {
+    color: #475569;
+}
