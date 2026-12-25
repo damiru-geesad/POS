@@ -76,324 +76,422 @@ window.addEventListener("storage", function(event) {
     }
 });
 
-//Product page (Add , Edit, Delete Btns)
+
+// Product Page - Database API
 
 const productTableBody = document.getElementById("productTableBody");
 
 if (productTableBody) {
-const addProductBtn = document.getElementById("addProductBtn");
-const productModal = document.getElementById("productModal");
-const closeModalBtn = document.getElementById("closeModalBtn");
+
+    const API_URL = "http://localhost:5000/api/products";
+
+    const addProductBtn = document.getElementById("addProductBtn");
+    const productModal = document.getElementById("productModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const productForm = document.getElementById("productForm");
+    const saveProductBtn = document.getElementById("saveProductBtn");
+
+    const productSearch = document.getElementById("productSearch");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const barcodeInput = document.getElementById("barcodeInput");
+
+    let editingRow = null;
 
 
+    // Load Products from Database
 
-addProductBtn.addEventListener("click", function() {
+    async function loadProducts() {
 
-    editingRow = null;
+        try {
 
-    productForm.reset();
+            const response = await fetch(API_URL);
 
-    saveProductBtn.textContent = "Add Product";
+            if (!response.ok) {
+                throw new Error("Failed to load products");
+            }
 
-    productModal.style.display = "flex";
+            const products = await response.json();
 
-});
+            productTableBody.innerHTML = "";
+
+            products.forEach(function(product) {
+
+                const newRow = document.createElement("tr");
+
+                newRow.dataset.id = product.id;
+
+                const values = [
+                    product.product_code || "",
+                    product.product_name || "",
+                    product.barcode || "",
+                    product.category || "",
+                    "Rs. " + Number(product.price).toFixed(2),
+                    product.quantity
+                ];
+
+                values.forEach(function(value) {
+
+                    const cell = document.createElement("td");
+
+                    cell.textContent = value;
+
+                    newRow.appendChild(cell);
+
+                });
+
+                const actionCell = document.createElement("td");
+
+                actionCell.innerHTML = `
+                    <button class="edit-btn" title="Edit Product">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+
+                    <button class="delete-btn" title="Delete Product">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                `;
+
+                newRow.appendChild(actionCell);
+
+                productTableBody.appendChild(newRow);
+
+            });
+
+            filterProducts();
+
+        } catch (error) {
+
+            console.error("Error loading products:", error);
+
+            alert("Unable to load products from database.");
+
+        }
+
+    }
 
 
+    // Open Add Product Modal
+
+    addProductBtn.addEventListener("click", function() {
+
+        editingRow = null;
+
+        productForm.reset();
+
+        saveProductBtn.textContent = "Add Product";
+
+        productModal.style.display = "flex";
+
+    });
 
 
-closeModalBtn.addEventListener("click", function() {
+    // Close Product Modal
 
-    productModal.style.display = "none";
+    closeModalBtn.addEventListener("click", function() {
 
-    productForm.reset();
+        productModal.style.display = "none";
 
-    editingRow = null;
+        productForm.reset();
 
-    saveProductBtn.textContent = "Add Product";
+        editingRow = null;
 
-});
+        saveProductBtn.textContent = "Add Product";
 
-
-const productForm = document.getElementById("productForm");
-
-const saveProductBtn = document.getElementById("saveProductBtn");
-let editingRow = null;
+    });
 
 
-productForm.addEventListener("submit",function(event){
+    // Add / Update Product
 
-    event.preventDefault();
+    productForm.addEventListener("submit", async function(event) {
 
-    const name = document.getElementById("productName").value;
-    const code = document.getElementById("productCode").value;
-    const barcode = document.getElementById("productBarcode").value.trim();
-    const category = document.getElementById("productCategory").value;
-    const price = document.getElementById("productPrice").value;
-    const quantity = document.getElementById("productQuantity").value;
+        event.preventDefault();
+
+        const name = document.getElementById("productName").value.trim();
+        const code = document.getElementById("productCode").value.trim();
+        const barcode = document.getElementById("productBarcode").value.trim();
+        const category = document.getElementById("productCategory").value;
+
+        const price = Number(document.getElementById("productPrice").value);
+
+        const quantity = Number(document.getElementById("productQuantity").value);
 
 
-    if(editingRow){
+        const productData = {
 
-        const cells = editingRow.querySelectorAll("td");
+            product_name: name,
+            product_code: code,
+            barcode: barcode,
+            category: category,
+            price: price,
+            quantity: quantity
 
-        cells[0].textContent = code;
-        cells[1].textContent = name;
-        cells[2].textContent = barcode;
-        cells[3].textContent = category;
-        cells[4].textContent = "Rs. " + Number(price).toFixed(2);
-        cells[5].textContent = quantity;
+        };
 
-}   else {
 
-        const newRow = document.createElement("tr");
+        try {
 
-        newRow.innerHTML = `
-            <td>${code}</td>
-            <td>${name}</td>
-            <td>${barcode}</td>
-            <td>${category}</td>
-            <td>Rs. ${Number(price).toFixed(2)}</td>
-            <td>${quantity}</td>
-            <td>
-                <button class="edit-btn" title="Edit Product">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
+            let response;
 
-                <button class="delete-btn" title="Delete Product">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
-            </td>
-        `;
+            if (editingRow) {
 
-        productTableBody.appendChild(newRow);
-}
+                const productId = editingRow.dataset.id;
 
-    saveProducts();
+                response = await fetch(`${API_URL}/${productId}`, {
 
-    productForm.reset();
+                    method: "PUT",
 
-    editingRow = null;
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
 
-    saveProductBtn.textContent = "Add Product";
+                    body: JSON.stringify(productData)
 
-    productModal.style.display = "none";
+                });
 
-    filterProducts();
+            } else {
 
-});
+                response = await fetch(API_URL, {
 
-productTableBody.addEventListener("click",function(event){
-    const deleteBtn = event.target.closest(".delete-btn");
+                    method: "POST",
 
-    if(deleteBtn){
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify(productData)
+
+                });
+
+            }
+
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                throw new Error(result.message || "Product operation failed");
+
+            }
+
+
+            alert(result.message);
+
+            productForm.reset();
+
+            editingRow = null;
+
+            saveProductBtn.textContent = "Add Product";
+
+            productModal.style.display = "none";
+
+            await loadProducts();
+
+        } catch (error) {
+
+            console.error("Error saving product:", error);
+
+            alert(error.message);
+
+        }
+
+    });
+
+
+    // Delete Product
+
+    productTableBody.addEventListener("click", async function(event) {
+
+        const deleteBtn = event.target.closest(".delete-btn");
+
+        if (!deleteBtn) return;
 
         const row = deleteBtn.closest("tr");
 
-        const confirmDelete = confirm("Are you sure you want to delete this product?");
+        const productId = row.dataset.id;
 
-        if (confirmDelete) {
-            row.remove();
-            saveProducts();
+        const confirmDelete = confirm(
+            "Are you sure you want to delete this product?"
+        );
+
+        if (!confirmDelete) return;
+
+
+        try {
+
+            const response = await fetch(`${API_URL}/${productId}`, {
+
+                method: "DELETE"
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                throw new Error(result.message || "Failed to delete product");
+
+            }
+
+            alert(result.message);
+
+            await loadProducts();
+
+        } catch (error) {
+
+            console.error("Error deleting product:", error);
+
+            alert(error.message);
+
         }
-    }
-});
 
-productTableBody.addEventListener("click",function(event){
-    const editBtn = event.target.closest(".edit-btn");
+    });
 
-    if(editBtn){
+
+    // Edit Product
+
+    productTableBody.addEventListener("click", function(event) {
+
+        const editBtn = event.target.closest(".edit-btn");
+
+        if (!editBtn) return;
+
         editingRow = editBtn.closest("tr");
 
         const cells = editingRow.querySelectorAll("td");
 
         document.getElementById("productCode").value = cells[0].textContent;
+
         document.getElementById("productName").value = cells[1].textContent;
+
         document.getElementById("productBarcode").value = cells[2].textContent;
+
         document.getElementById("productCategory").value = cells[3].textContent;
-        document.getElementById("productPrice").value = cells[4].textContent.replace("Rs.", "").trim();
+
+        document.getElementById("productPrice").value =
+            cells[4].textContent.replace("Rs.", "").trim();
+
         document.getElementById("productQuantity").value = cells[5].textContent;
+
 
         saveProductBtn.textContent = "Update Product";
 
         productModal.style.display = "flex";
+
+    });
+
+
+    // Search and Category Filter
+
+    function filterProducts() {
+
+        const searchValue = productSearch.value.toLowerCase();
+
+        const selectedCategory = categoryFilter.value;
+
+        const rows = productTableBody.querySelectorAll("tr");
+
+        rows.forEach(function(row) {
+
+            const productCode = row.cells[0].textContent.toLowerCase();
+
+            const productName = row.cells[1].textContent.toLowerCase();
+
+            const productBarcode = row.cells[2].textContent.toLowerCase();
+
+            const productCategory = row.cells[3].textContent;
+
+
+            const matchesSearch =
+
+                productName.includes(searchValue) ||
+
+                productCode.includes(searchValue) ||
+
+                productBarcode.includes(searchValue);
+
+
+            const matchesCategory =
+
+                selectedCategory === "" ||
+
+                productCategory === selectedCategory;
+
+
+            row.style.display =
+
+                matchesSearch && matchesCategory ? "" : "none";
+
+        });
+
     }
-});
 
-//Products page Search and Filter
-
-
-const productSearch = document.getElementById("productSearch");
-const categoryFilter = document.getElementById("categoryFilter");
-
-if (productSearch && categoryFilter) {
 
     productSearch.addEventListener("input", filterProducts);
 
     categoryFilter.addEventListener("change", filterProducts);
 
-}
 
-function filterProducts() {
+    // Barcode Search
 
-    const searchValue = productSearch.value.toLowerCase();
-    const selectedCategory = categoryFilter.value;
-    const rows = productTableBody.querySelectorAll("tr");
+    if (barcodeInput) {
 
-    rows.forEach(function(row) {
+        barcodeInput.addEventListener("keydown", function(event) {
 
-        const productCode = row.cells[0].textContent.toLowerCase();
-        const productName = row.cells[1].textContent.toLowerCase();
-        const productCategory = row.cells[3].textContent;
+            if (event.key === "Enter") {
 
-        const productBarcode = row.cells[2].textContent.toLowerCase();
+                event.preventDefault();
 
-        const matchesSearch =
-            productName.includes(searchValue) ||
-            productCode.includes(searchValue) ||
-            productBarcode.includes(searchValue);
+                const barcode = barcodeInput.value.trim();
 
-        const matchesCategory =
-            selectedCategory === "" ||
-            productCategory === selectedCategory;
+                const rows = productTableBody.querySelectorAll("tr");
 
-        if (matchesSearch && matchesCategory) {
-            row.style.display = "";
-        } else {
-            row.style.display = "none";
-        }
-
-    });
-}
+                let productFound = false;
 
 
-// Save Products to Local Storage
+                rows.forEach(function(row) {
 
-function saveProducts() {
+                    const productBarcode = row.cells[2].textContent.trim();
 
-    const rows = productTableBody.querySelectorAll("tr");
-    const products = [];
+                    if (productBarcode === barcode) {
 
-    rows.forEach(function(row) {
+                        productFound = true;
 
-        const cells = row.querySelectorAll("td");
+                        const productName = row.cells[1].textContent;
 
-        const product = {
-            code: cells[0].textContent,
-            name: cells[1].textContent,
-            barcode: cells[2].textContent,
-            category: cells[3].textContent,
-            price: cells[4].textContent,
-            quantity: cells[5].textContent
-        };
+                        const productPrice = row.cells[4].textContent;
 
-        products.push(product);
+                        alert(
+                            "Product Found!\n" +
+                            "Name: " + productName + "\n" +
+                            "Price: " + productPrice
+                        );
 
-    });
+                    }
 
-    localStorage.setItem("products", JSON.stringify(products));
-
-}
+                });
 
 
+                if (!productFound) {
 
+                    alert("Product Not Found!");
 
-// Load Products from Local Storage
+                }
 
-function loadProducts() {
+                barcodeInput.value = "";
 
-    const savedProducts = localStorage.getItem("products");
-
-    // First time loading
-    if (!savedProducts) {
-
-        saveProducts();
-
-        return;
-    }
-
-    productTableBody.innerHTML = "";
-
-    const products = JSON.parse(savedProducts);
-
-    products.forEach(function(product) {
-
-        const newRow = document.createElement("tr");
-
-        newRow.innerHTML = `
-            <td>${product.code}</td>
-            <td>${product.name}</td>
-            <td>${product.barcode || ""}</td>
-            <td>${product.category}</td>
-            <td>${product.price}</td>
-            <td>${product.quantity}</td>
-
-            <td>
-                <button class="edit-btn" title="Edit Product">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
-
-                <button class="delete-btn" title="Delete Product">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
-            </td>
-        `;
-
-        productTableBody.appendChild(newRow);
-
-    });
-
-}
-
-
-loadProducts();
-
-const barcodeInput = document.getElementById("barcodeInput");
-
-if (barcodeInput) {
-
-barcodeInput.addEventListener("keydown", function(event) {
-
-    if (event.key === "Enter") {
-
-        event.preventDefault();
-
-        const barcode = barcodeInput.value.trim();
-
-        const rows = productTableBody.querySelectorAll("tr");
-
-        let productFound = false;
-
-        rows.forEach(function(row) {
-
-            const productBarcode = row.cells[2].textContent.trim();
-
-            if (productBarcode === barcode) {
-
-                productFound = true;
-
-                const productName = row.cells[1].textContent;
-                const productPrice = row.cells[4].textContent;
-
-                alert(
-                    "Product Found!\n" +
-                    "Name: " + productName + "\n" +
-                    "Price: " + productPrice
-                );
             }
 
         });
 
-        if (!productFound) {
-            alert("Product Not Found!");
-        }
-
-        barcodeInput.value = "";
     }
 
-});
+
+    // Initial Load
+
+    loadProducts();
+
 }
-}
+
 
 const posProductList = document.getElementById("posProductList");
 
