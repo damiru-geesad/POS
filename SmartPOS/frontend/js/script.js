@@ -493,49 +493,68 @@ if (productTableBody) {
 }
 
 
+
+// POS Page - Load Products from MySQL Database
+
 const posProductList = document.getElementById("posProductList");
+let posProducts = [];
 
-if(posProductList){
-    function loadPOSProducts(){
-        const savedProducts = localStorage.getItem("products");
+if (posProductList) {
 
-        posProductList.innerHTML = "";
+    async function loadPOSProducts() {
 
-        if(!savedProducts){
-            posProductList.innerHTML = "<p>No products available.</p>";
-            return;
+        try {
+            const response = await fetch("http://localhost:5000/api/products");
+
+            if (!response.ok) {
+                throw new Error("Failed to load products");
+            }
+
+            const products = await response.json();
+            posProducts = products;
+
+            posProductList.innerHTML = "";
+
+            if (products.length === 0) {
+                posProductList.innerHTML = "<p>No products available.</p>";
+                return;
+            }
+
+            products.forEach(function(product) {
+
+                const productCard = document.createElement("div");
+
+                productCard.classList.add("pos-product-card");
+
+                // Database field names
+                productCard.dataset.code = product.product_code;
+
+                productCard.innerHTML = `
+                    <h4>${product.product_name}</h4>
+                    <p>${product.product_code}</p>
+                    <h3>Rs. ${Number(product.price).toFixed(2)}</h3>
+                    <p>Stock: ${product.quantity}</p>
+
+                    <button class="add-to-cart-btn">
+                        <i class="fa-solid fa-plus"></i>
+                        Add to Cart
+                    </button>
+                `;
+
+                posProductList.appendChild(productCard);
+
+            });
+
+        } catch (error) {
+            console.error("Error loading POS products:", error);
+            posProductList.innerHTML = "<p>Unable to load products.</p>";
         }
-
-        const products = JSON.parse(savedProducts);
-
-        if(products.length === 0){
-            posProductList.innerHTML = "<p>No products available.</p>";
-            return;
-        }
-
-        products.forEach(function(product){
-            const productCard = document.createElement("div");
-
-            productCard.classList.add("pos-product-card");
-            productCard.dataset.code = product.code;
-
-            productCard.innerHTML = `
-                <h4>${product.name}</h4>
-                <p>${product.code}</p>
-                <h3>${product.price}</h3>
-                <p>Stock: ${product.quantity}</p>
-                <button class="add-to-cart-btn">
-                    <i class="fa-solid fa-plus"></i>
-                    Add to Cart
-                </button>
-            `;
-
-            posProductList.appendChild(productCard);
-        });
     }
-      loadPOSProducts();
+
+    loadPOSProducts();
 
 }
+
 
 const posSearch = document.getElementById("posSearch");
 if(posSearch && posProductList){
@@ -741,13 +760,9 @@ if (posProductList){
 
         const productCard = addButton.closest(".pos-product-card");
         const productCode = productCard.dataset.code;
-        const savedProducts = JSON.parse(
-            localStorage.getItem("products") || "[]"
-        );
-
-        const product = savedProducts.find(function(items){
-            return items.code === productCode;
-        });
+        const product = posProducts.find(function(items) {
+    return items.product_code === productCode;
+});
         if(!product) return;
 
         const existingItem = cart.find(function(item){
@@ -785,12 +800,12 @@ if (posProductList){
             }
             console.log("Product Price:", product.price);
             console.log("Converted Price:", price);
-            cart.push({
-                code: product.code,
-                name: product.name,
-                price: price,
-                quantity: 1
-            });
+           cart.push({
+    code: product.product_code,
+    name: product.product_name,
+    price: price,
+    quantity: 1
+});
            
         }
             displayCart();
@@ -1062,10 +1077,9 @@ localStorage.setItem("sales", JSON.stringify(sales));
             });
             
             if(item){
-                const products = JSON.parse(localStorage.getItem("products") || "[]");
-                const product = products.find(function(p){
-                    return p.code === code;
-                });
+                const product = posProducts.find(function(p) {
+    return p.product_code === code;
+});
                 if (!product) {
                     alert("Product not found!");
                     cart = cart.filter(function(item) {
