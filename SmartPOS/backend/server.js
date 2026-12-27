@@ -1,5 +1,7 @@
 const express = require("express");
 const cors = require("cors");
+const crypto = require("crypto");
+const db = require("./db");
 require("dotenv").config();
 
 const app = express();
@@ -8,8 +10,298 @@ app.use(express.json());
 
 const PORT = 5000;
 
-// Middleware
-app.use(express.json());
+function createSaleError(statusCode, message) {
+    const error = new Error(message);
+    error.statusCode = statusCode;
+    return error;
+}
+
+function parseSaleAmount(value, fieldName) {
+    if (
+        value === null ||
+        value === undefined ||
+        (typeof value !== "number" && typeof value !== "string") ||
+        (typeof value === "string" && value.trim() === "")
+    ) {
+        throw createSaleError(400, `${fieldName} is required`);
+    }
+
+    const amount = Number(value);
+    const amountInCents = Math.round(amount * 100);
+
+    if (
+        !Number.isFinite(amount) ||
+        amount < 0 ||
+        !Number.isSafeInteger(amountInCents) ||
+        Math.abs(amount * 100 - amountInCents) > 0.000001
+    ) {
+        throw createSaleError(400, `${fieldName} must be a valid amount with at most two decimal places`);
+    }
+
+    return amountInCents;
+}
+
+function getProductPriceInCents(price) {
+    const amount = Number(price);
+    const amountInCents = Math.round(amount * 100);
+
+    if (!Number.isFinite(amount) || amount < 0 || !Number.isSafeInteger(amountInCents)) {
+        throw createSaleError(500, "A product has an invalid price in the database");
+    }
+
+    return amountInCents;
+}
+
+function formatSaleAmount(amountInCents) {
+    return Number((amountInCents / 100).toFixed(2));
+}
+
+function generateInvoiceNumber() {
+    return `INV-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
+}
+
+// POST - Create a sale and reduce product stock atomically
+app.post("/api/sales", async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const requestBody = req.body || {};
+        const { items, discount, payment_method, cash_received } = requestBody;
+
+        if (!Array.isArray(items) || items.length === 0) {
+            throw createSaleError(400, "At least one sale item is required");
+        }
+
+        if (
+            typeof payment_method !== "string" ||
+            payment_method.trim() === "" ||
+            payment_method.trim().length > 50
+        ) {
+            throw createSaleError(400, "A valid payment_method is required");
+        }
+
+        const requestedQuantities = new Map();
+
+        for (const item of items) {
+            if (!item || typeof item !== "object" || Array.isArray(item)) {
+                throw createSaleError(400, "Each item must include a product_code and quantity");
+            }
+
+            const productCode = typeof item.product_code === "string"
+                ? item.product_code.trim()
+                : "";
+
+            if (!productCode || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+                throw createSaleError(400, "Each item must have a product_code and a positive integer quantity");
+            }
+
+            const combinedQuantity = (requestedQuantities.get(productCode) || 0) + item.quantity;
+
+            if (!Number.isSafeInteger(combinedQuantity)) {
+                throw createSaleError(400, "Requested quantity is too large");
+            }
+
+            requestedQuantities.set(productCode, combinedQuantity);
+        }
+
+        const productCodes = Array.from(requestedQuantities.keys());
+        const discountCents = discount === undefined ? 0 : parseSaleAmount(discount, "Discount");
+        const cashReceivedCents = parseSaleAmount(cash_received, "Cash received");
+
+        const [availableProducts] = await db.query(
+            `SELECT id, product_name, product_code, price, quantity
+             FROM products
+             WHERE product_code IN (?)`,
+            [productCodes]
+        );
+        const availableProductsByCode = new Map(
+            availableProducts.map(function(product) {
+                return [product.product_code, product];
+            })
+        );
+
+        const missingProductCodes = productCodes.filter(function(productCode) {
+            return !availableProductsByCode.has(productCode);
+        });
+
+        if (missingProductCodes.length > 0) {
+            throw createSaleError(404, `Product not found: ${missingProductCodes.join(", ")}`);
+        }
+
+        for (const [productCode, requestedQuantity] of requestedQuantities) {
+            const product = availableProductsByCode.get(productCode);
+            const stock = Number(product.quantity);
+
+            if (!Number.isSafeInteger(stock) || stock < 0) {
+                throw createSaleError(500, `Product ${productCode} has invalid stock data`);
+            }
+
+            if (stock < requestedQuantity) {
+                throw createSaleError(409, `Insufficient stock for product ${productCode}`);
+            }
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [lockedProducts] = await connection.query(
+            `SELECT id, product_name, product_code, price, quantity
+             FROM products
+             WHERE product_code IN (?)
+             ORDER BY id
+             FOR UPDATE`,
+            [productCodes]
+        );
+        const lockedProductsByCode = new Map(
+            lockedProducts.map(function(product) {
+                return [product.product_code, product];
+            })
+        );
+
+        const lockedMissingCodes = productCodes.filter(function(productCode) {
+            return !lockedProductsByCode.has(productCode);
+        });
+
+        if (lockedMissingCodes.length > 0) {
+            throw createSaleError(404, `Product not found: ${lockedMissingCodes.join(", ")}`);
+        }
+
+        let subtotalCents = 0;
+        const saleItems = [];
+
+        for (const [productCode, requestedQuantity] of requestedQuantities) {
+            const product = lockedProductsByCode.get(productCode);
+            const stock = Number(product.quantity);
+
+            if (!Number.isSafeInteger(stock) || stock < 0) {
+                throw createSaleError(500, `Product ${productCode} has invalid stock data`);
+            }
+
+            if (stock < requestedQuantity) {
+                throw createSaleError(409, `Insufficient stock for product ${productCode}`);
+            }
+
+            const unitPriceCents = getProductPriceInCents(product.price);
+            const itemSubtotalCents = unitPriceCents * requestedQuantity;
+
+            if (!Number.isSafeInteger(itemSubtotalCents) ||
+                !Number.isSafeInteger(subtotalCents + itemSubtotalCents)) {
+                throw createSaleError(400, "Sale total is too large");
+            }
+
+            subtotalCents += itemSubtotalCents;
+            saleItems.push({
+                product_id: product.id,
+                product_code: product.product_code,
+                product_name: product.product_name,
+                quantity: requestedQuantity,
+                unit_price: unitPriceCents,
+                subtotal: itemSubtotalCents
+            });
+        }
+
+        if (discountCents > subtotalCents) {
+            throw createSaleError(400, "Discount cannot exceed the subtotal");
+        }
+
+        const taxCents = 0;
+        const totalCents = subtotalCents - discountCents + taxCents;
+
+        if (cashReceivedCents < totalCents) {
+            throw createSaleError(400, "Cash received must be at least the sale total");
+        }
+
+        const invoiceNumber = generateInvoiceNumber();
+        const [saleResult] = await connection.query(
+            `INSERT INTO sales
+                (invoice_number, subtotal, discount, tax, total, payment_method)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [
+                invoiceNumber,
+                formatSaleAmount(subtotalCents),
+                formatSaleAmount(discountCents),
+                formatSaleAmount(taxCents),
+                formatSaleAmount(totalCents),
+                payment_method.trim()
+            ]
+        );
+
+        for (const item of saleItems) {
+            await connection.query(
+                `INSERT INTO sale_items
+                    (sale_id, product_id, quantity, unit_price, subtotal)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [
+                    saleResult.insertId,
+                    item.product_id,
+                    item.quantity,
+                    formatSaleAmount(item.unit_price),
+                    formatSaleAmount(item.subtotal)
+                ]
+            );
+        }
+
+        for (const item of saleItems) {
+            const [updateResult] = await connection.query(
+                `UPDATE products
+                 SET quantity = quantity - ?
+                 WHERE id = ? AND quantity >= ?`,
+                [item.quantity, item.product_id, item.quantity]
+            );
+
+            if (updateResult.affectedRows !== 1) {
+                throw createSaleError(409, `Insufficient stock for product ${item.product_code}`);
+            }
+        }
+
+        await connection.commit();
+        transactionStarted = false;
+
+        res.status(201).json({
+            id: saleResult.insertId,
+            invoice_number: invoiceNumber,
+            items: saleItems.map(function(item) {
+                return {
+                    product_id: item.product_id,
+                    product_code: item.product_code,
+                    product_name: item.product_name,
+                    quantity: item.quantity,
+                    unit_price: formatSaleAmount(item.unit_price),
+                    subtotal: formatSaleAmount(item.subtotal)
+                };
+            }),
+            subtotal: formatSaleAmount(subtotalCents),
+            discount: formatSaleAmount(discountCents),
+            tax: formatSaleAmount(taxCents),
+            total: formatSaleAmount(totalCents),
+            payment_method: payment_method.trim(),
+            cash_received: formatSaleAmount(cashReceivedCents),
+            change: formatSaleAmount(cashReceivedCents - totalCents)
+        });
+    } catch (error) {
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Error rolling back sale transaction:", rollbackError);
+            }
+        }
+
+        if (!error.statusCode) {
+            console.error("Error creating sale:", error);
+        }
+
+        res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Failed to create sale"
+        });
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
 
 // GET All Products
 app.get("/api/products", async (req, res) => {
@@ -230,5 +522,3 @@ app.get("/", (req, res) => {
 app.listen(PORT, () => {
     console.log(`SmartPOS Server running on port ${PORT}`);
 });
-
-const db = require("./db");
