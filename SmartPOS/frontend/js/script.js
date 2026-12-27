@@ -497,84 +497,84 @@ if (productTableBody) {
 // POS Page - Load Products from MySQL Database
 
 const posProductList = document.getElementById("posProductList");
+const posSearch = document.getElementById("posSearch");
 let posProducts = [];
 
-if (posProductList) {
-
-    async function loadPOSProducts() {
-
-        try {
-            const response = await fetch("http://localhost:5000/api/products");
-
-            if (!response.ok) {
-                throw new Error("Failed to load products");
-            }
-
-            const products = await response.json();
-            posProducts = products;
-
-            posProductList.innerHTML = "";
-
-            if (products.length === 0) {
-                posProductList.innerHTML = "<p>No products available.</p>";
-                return;
-            }
-
-            products.forEach(function(product) {
-
-                const productCard = document.createElement("div");
-
-                productCard.classList.add("pos-product-card");
-
-                // Database field names
-                productCard.dataset.code = product.product_code;
-
-                productCard.innerHTML = `
-                    <h4>${product.product_name}</h4>
-                    <p>${product.product_code}</p>
-                    <h3>Rs. ${Number(product.price).toFixed(2)}</h3>
-                    <p>Stock: ${product.quantity}</p>
-
-                    <button class="add-to-cart-btn">
-                        <i class="fa-solid fa-plus"></i>
-                        Add to Cart
-                    </button>
-                `;
-
-                posProductList.appendChild(productCard);
-
-            });
-
-        } catch (error) {
-            console.error("Error loading POS products:", error);
-            posProductList.innerHTML = "<p>Unable to load products.</p>";
-        }
+function filterPOSProducts() {
+    if (!posSearch || !posProductList) {
+        return;
     }
 
-    loadPOSProducts();
+    const searchValue = posSearch.value.toLowerCase();
+    const productCards = posProductList.querySelectorAll(".pos-product-card");
 
+    productCards.forEach(function(card) {
+        const productName = card.querySelector("h4").textContent.toLocaleLowerCase();
+        const productCode = card.querySelector("p").textContent.toLocaleLowerCase();
+
+        card.style.display = productName.includes(searchValue) ||
+            productCode.includes(searchValue)
+            ? ""
+            : "none";
+    });
 }
 
+async function loadPOSProducts() {
+    if (!posProductList) {
+        return false;
+    }
 
-const posSearch = document.getElementById("posSearch");
-if(posSearch && posProductList){
-    posSearch.addEventListener("input",function(){
-        const searchValue = posSearch.value.toLowerCase();
-        const productCards = posProductList.querySelectorAll(".pos-product-card");
+    try {
+        const response = await fetch("http://localhost:5000/api/products");
 
-        productCards.forEach(function(card){
-            const productName =card.querySelector("h4").textContent.toLocaleLowerCase();
-            const productCode = card.querySelector("p").textContent.toLocaleLowerCase();
+        if (!response.ok) {
+            throw new Error("Failed to load products");
+        }
 
-            if(
-                productName.includes(searchValue) || productCode.includes(searchValue)
-            ){
-                card.style.display ="";
-            }else{
-                card.style.display ="none";
-            }
+        const products = await response.json();
+        posProducts = products;
+        posProductList.innerHTML = "";
+
+        if (products.length === 0) {
+            posProductList.innerHTML = "<p>No products available.</p>";
+            return true;
+        }
+
+        products.forEach(function(product) {
+            const productCard = document.createElement("div");
+            productCard.classList.add("pos-product-card");
+            productCard.dataset.code = product.product_code;
+
+            productCard.innerHTML = `
+                <h4>${product.product_name}</h4>
+                <p>${product.product_code}</p>
+                <h3>Rs. ${Number(product.price).toFixed(2)}</h3>
+                <p>Stock: ${product.quantity}</p>
+
+                <button class="add-to-cart-btn">
+                    <i class="fa-solid fa-plus"></i>
+                    Add to Cart
+                </button>
+            `;
+
+            posProductList.appendChild(productCard);
         });
-    });
+
+        filterPOSProducts();
+        return true;
+    } catch (error) {
+        console.error("Error loading POS products:", error);
+        posProductList.innerHTML = "<p>Unable to load products.</p>";
+        return false;
+    }
+}
+
+if (posProductList) {
+    loadPOSProducts();
+}
+
+if(posSearch && posProductList){
+    posSearch.addEventListener("input", filterPOSProducts);
 }
 
 
