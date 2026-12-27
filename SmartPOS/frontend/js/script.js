@@ -1407,24 +1407,22 @@ function getSmartPOSAvailableStock(product) {
     return Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
 }
 
-// Inventory Page - Load and filter products from localStorage
+// Inventory Page - Load and filter products from the database API
 
 const inventoryTableBody = document.getElementById("inventoryTableBody");
 
 if (inventoryTableBody) {
     const inventorySearch = document.getElementById("inventorySearch");
     const inventoryStatusFilter = document.getElementById("inventoryStatusFilter");
-
-    function getInventoryProducts() {
-        const products = JSON.parse(localStorage.getItem("products") || "[]");
-
-        if (!Array.isArray(products)) {
-            console.error('The "products" item in localStorage must contain an array.');
-            return [];
-        }
-
-        return products;
-    }
+    const inventoryStatElements = [
+        document.getElementById("inventoryTotalProducts"),
+        document.getElementById("inventoryTotalStockUnits"),
+        document.getElementById("inventoryLowStockProducts"),
+        document.getElementById("inventoryOutOfStockProducts")
+    ];
+    let inventoryProducts = [];
+    let inventoryLoading = false;
+    let inventoryLoadError = "";
 
     function getInventoryStockStatus(quantity, lowStockAlertLevel) {
         if (quantity === 0) {
@@ -1444,8 +1442,34 @@ if (inventoryTableBody) {
         row.appendChild(cell);
     }
 
+    function setInventoryStats(value) {
+        inventoryStatElements.forEach(function(element) {
+            element.textContent = value;
+        });
+    }
+
+    function renderInventoryMessage(message) {
+        inventoryTableBody.innerHTML = "";
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.textContent = message;
+        row.appendChild(cell);
+        inventoryTableBody.appendChild(row);
+    }
+
     function renderInventory() {
-        const products = getInventoryProducts();
+        if (inventoryLoading) {
+            return;
+        }
+
+        if (inventoryLoadError) {
+            setInventoryStats("—");
+            renderInventoryMessage(inventoryLoadError);
+            return;
+        }
+
+        const products = inventoryProducts;
         const searchValue = inventorySearch.value.trim().toLowerCase();
         const selectedStatus = inventoryStatusFilter.value;
         const lowStockAlertLevel = getSmartPOSLowStockThreshold();
@@ -1482,14 +1506,9 @@ if (inventoryTableBody) {
         });
 
         if (matchingProducts.length === 0) {
-            const emptyRow = document.createElement("tr");
-            const emptyCell = document.createElement("td");
-            emptyCell.colSpan = 5;
-            emptyCell.textContent = products.length === 0
+            renderInventoryMessage(products.length === 0
                 ? "No products in inventory."
-                : "No products match your search.";
-            emptyRow.appendChild(emptyCell);
-            inventoryTableBody.appendChild(emptyRow);
+                : "No products match your search.");
             return;
         }
 
@@ -1513,18 +1532,68 @@ if (inventoryTableBody) {
         });
     }
 
+    async function loadInventoryProducts() {
+        inventoryLoading = true;
+        inventoryLoadError = "";
+        setInventoryStats("—");
+        renderInventoryMessage("Loading inventory...");
+
+        try {
+            const response = await fetch("http://localhost:5000/api/products");
+
+            if (!response.ok) {
+                throw new Error(`Products API returned HTTP ${response.status}`);
+            }
+
+            const products = await response.json();
+            if (!Array.isArray(products)) {
+                throw new Error("Products API returned an invalid response");
+            }
+
+            inventoryProducts = products.map(function(product) {
+                if (!product || typeof product !== "object") {
+                    throw new Error("Products API returned an invalid product");
+                }
+
+                const quantity = Number(product.quantity);
+                if (!Number.isSafeInteger(quantity) || quantity < 0) {
+                    throw new Error("Products API returned an invalid stock quantity");
+                }
+
+                return {
+                    code: product.product_code == null ? "" : String(product.product_code),
+                    name: product.product_name == null ? "" : String(product.product_name),
+                    category: product.category == null ? "" : String(product.category),
+                    quantity: quantity
+                };
+            });
+        } catch (error) {
+            console.error("Error loading inventory products:", error);
+            inventoryLoadError = "Unable to load inventory. " +
+                (error.message || "Check the backend connection.") +
+                " Refresh the page to try again.";
+        } finally {
+            inventoryLoading = false;
+            renderInventory();
+        }
+    }
+
     inventorySearch.addEventListener("input", renderInventory);
     inventoryStatusFilter.addEventListener("change", renderInventory);
 
     window.addEventListener("storage", function(event) {
-        if (event.key === "products" || event.key === "settings" || event.key === null) {
+        if (event.key === "settings" || event.key === null) {
             renderInventory();
         }
     });
 
-    window.addEventListener("pageshow", renderInventory);
+    window.addEventListener("pageshow", function(event) {
+        if (event.persisted) {
+            loadInventoryProducts();
+        }
+    });
 
-    renderInventory();
+    loadInventoryProducts();
 }
 
 // Sales Reports Page - Aggregate completed sales for the selected date range
