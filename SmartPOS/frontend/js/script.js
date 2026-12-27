@@ -582,6 +582,7 @@ if(posSearch && posProductList){
 
 if (posProductList){
     let cart = [];
+    let paymentInProgress = false;
 
     const cartItems = document.getElementById("cartItems");
     const cartCount = document.getElementById("cartCount");
@@ -666,7 +667,7 @@ if (posProductList){
 
         const receiptInfo = document.createElement("div");
         receiptInfo.className = "receipt-info";
-        const receiptDate = new Date(sale.date);
+        const receiptDate = new Date(sale.created_at || sale.date);
 
         addReceiptInfoRow(receiptInfo, "Invoice", "#" + sale.invoiceId);
         addReceiptInfoRow(
@@ -706,7 +707,9 @@ if (posProductList){
 
             const lineTotal = document.createElement("td");
             lineTotal.textContent = formatReceiptMoney(
-                Number(item.price) * Number(item.quantity),
+                item.subtotal !== undefined
+                    ? item.subtotal
+                    : Number(item.price) * Number(item.quantity),
                 settings.currency
             );
             itemRow.appendChild(lineTotal);
@@ -719,6 +722,9 @@ if (posProductList){
         totals.className = "receipt-totals";
         addReceiptInfoRow(totals, "Subtotal", formatReceiptMoney(sale.subtotal, settings.currency));
         addReceiptInfoRow(totals, "Discount", formatReceiptMoney(sale.discount, settings.currency));
+        if (sale.tax !== undefined && sale.tax !== null) {
+            addReceiptInfoRow(totals, "Tax", formatReceiptMoney(sale.tax, settings.currency));
+        }
         addReceiptInfoRow(totals, "Total", formatReceiptMoney(sale.total, settings.currency));
         addReceiptInfoRow(
             totals,
@@ -937,121 +943,182 @@ if (cashReceived) {
 const confirmPaymentBtn = document.getElementById("confirmPaymentBtn");
 
 if (confirmPaymentBtn) {
-    confirmPaymentBtn.addEventListener("click", function() {
-
-        const total = Number(
-            checkoutTotal.textContent
-                .replace("Rs.", "")
-                .replace(/,/g, "")
-                .trim()
-        );
-
-        const received = Number(cashReceived.value);
-
-        if (
-            cashReceived.value.trim() === "" ||
-            !Number.isFinite(received) ||
-            received < 0
-        ) {
-            alert("Please enter a valid cash amount!");
+    confirmPaymentBtn.addEventListener("click", async function() {
+        if (paymentInProgress) {
             return;
         }
 
-        if (received < total) {
-            alert("Insufficient payment! Please enter the correct amount.");
+        if (cart.length === 0) {
+            alert("Please add products to the cart!");
             return;
         }
 
-        // Get latest products
-        const products = JSON.parse(
-            localStorage.getItem("products") || "[]"
-        );
+        const receivedValue = cashReceived.value.trim();
+        const received = Number(receivedValue);
+        const discountValue = discountInput.value.trim();
+        const discount = discountValue === "" ? 0 : Number(discountValue);
 
-        // Check stock availability
-        for (const item of cart) {
-
-            const product = products.find(function(p) {
-                return p.code === item.code;
-            });
-
-            if (!product || Number(product.quantity) < item.quantity) {
-                alert("Insufficient stock for " + item.name);
-                return;
-            }
+        if (receivedValue === "" || !Number.isFinite(received) || received < 0) {
+            alert("Please enter a valid cash amount.");
+            return;
         }
 
-        // Reduce product stock
-        cart.forEach(function(item) {
+        if (!Number.isFinite(discount) || discount < 0) {
+            alert("Please enter a valid discount amount.");
+            return;
+        }
 
-            const product = products.find(function(p) {
-                return p.code === item.code;
-            });
-
-            product.quantity = Number(product.quantity) - item.quantity;
-
-        });
-
-        // Save updated stock
-        localStorage.setItem("products", JSON.stringify(products));
-        // Save Sale History
-
-const subtotal = Number(
-    cartSubtotal.textContent
-        .replace("Rs.", "")
-        .replace(/,/g, "")
-        .trim()
-);
-
-const discount = subtotal - total;
-
-const sale = {
-    invoiceId: "INV" + Date.now(),
-
-    date: new Date().toISOString(),
-
-    customer: "Walk-in Customer",
-
-    paymentMethod: "Cash",
-
-    items: cart.map(function(item) {
-        return {
-            code: item.code,
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity
+        const saleRequest = {
+            items: cart.map(function(item) {
+                return {
+                    product_code: item.code,
+                    quantity: item.quantity
+                };
+            }),
+            discount: discount,
+            payment_method: "Cash",
+            cash_received: received
         };
-    }),
 
-    subtotal: subtotal,
-    discount: discount,
-    total: total,
-    cashReceived: received,
-    change: received - total,
-    status: "Completed"
-};
+        const originalButtonText = confirmPaymentBtn.textContent;
+        paymentInProgress = true;
+        confirmPaymentBtn.disabled = true;
+        confirmPaymentBtn.textContent = "Processing...";
 
-const sales = JSON.parse(
-    localStorage.getItem("sales") || "[]"
-);
+        try {
+            const response = await fetch("http://localhost:5000/api/sales", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(saleRequest)
+            });
 
-sales.push(sale);
+            let result = null;
+            try {
+                result = await response.json();
+            } catch (parseError) {
+                if (response.ok) {
+                    throw new Error(
+                        "The server may have saved this sale, but its response could not be read. " +
+                        "Verify the sale before trying again."
+                    );
+                }
+            }
 
-localStorage.setItem("sales", JSON.stringify(sales));
-        // Clear cart
-        cart = [];
+            if (!response.ok) {
+                const message = result && typeof result.message === "string"
+                    ? result.message
+                    : `Sale could not be completed (HTTP ${response.status}).`;
+                throw new Error(message);
+            }
 
-        if (discountInput) {
-            discountInput.value = 0;
+            if (
+                !result ||
+                typeof result.invoice_number !== "string" ||
+                !Array.isArray(result.items) ||
+                !result.items.length
+            ) {
+                throw new Error(
+                    "The server may have saved this sale, but returned incomplete sale details. " +
+                    "Verify the sale before trying again."
+                );
+            }
+
+            const sale = {
+                invoiceId: result.invoice_number,
+                date: result.created_at || new Date().toISOString(),
+                created_at: result.created_at,
+                customer: "Walk-in Customer",
+                paymentMethod: result.payment_method,
+                items: result.items.map(function(item) {
+                    return {
+                        code: item.product_code,
+                        name: item.product_name,
+                        price: Number(item.unit_price),
+                        quantity: Number(item.quantity),
+                        subtotal: Number(item.subtotal)
+                    };
+                }),
+                subtotal: Number(result.subtotal),
+                discount: Number(result.discount),
+                tax: Number(result.tax),
+                total: Number(result.total),
+                cashReceived: Number(result.cash_received),
+                change: Number(result.change),
+                status: "Completed"
+            };
+
+            const saleAmounts = [
+                sale.subtotal,
+                sale.discount,
+                sale.tax,
+                sale.total,
+                sale.cashReceived,
+                sale.change
+            ];
+            if (
+                saleAmounts.some(function(amount) {
+                    return !Number.isFinite(amount);
+                }) ||
+                sale.items.some(function(item) {
+                    return !item ||
+                        typeof item !== "object" ||
+                        !item.code ||
+                        !Number.isFinite(item.price) ||
+                        !Number.isSafeInteger(item.quantity) ||
+                        item.quantity <= 0 ||
+                        !Number.isFinite(item.subtotal);
+                })
+            ) {
+                throw new Error(
+                    "The server may have saved this sale, but returned invalid sale details. " +
+                    "Verify the sale before trying again."
+                );
+            }
+
+            try {
+                const savedSales = JSON.parse(localStorage.getItem("sales") || "[]");
+                if (!Array.isArray(savedSales)) {
+                    throw new Error('The "sales" item in localStorage is not an array.');
+                }
+
+                const alreadySaved = savedSales.some(function(savedSale) {
+                    return savedSale &&
+                        (savedSale.invoiceId === sale.invoiceId ||
+                            savedSale.invoice_number === sale.invoiceId);
+                });
+                if (!alreadySaved) {
+                    savedSales.push(sale);
+                    localStorage.setItem("sales", JSON.stringify(savedSales));
+                }
+            } catch (storageError) {
+                console.error("Sale saved in MySQL, but local sales history could not be updated.", storageError);
+                alert("Payment succeeded, but local transaction and report pages could not be updated.");
+            }
+
+            cart = [];
+            discountInput.value = "0";
+            displayCart();
+            checkoutModal.style.display = "none";
+
+            const productsRefreshed = await loadPOSProducts();
+            alert(productsRefreshed
+                ? "Payment Successful!"
+                : "Payment succeeded, but stock could not be refreshed. Please refresh the POS page.");
+            renderReceipt(sale);
+            receiptModal.style.display = "flex";
+        } catch (error) {
+            console.error("Error processing checkout:", error);
+            const message = error instanceof TypeError
+                ? "Could not reach the sales API. Verify the backend is running and check the sale before retrying."
+                : error.message || "Unable to complete the sale. Please try again.";
+            alert(message);
+        } finally {
+            paymentInProgress = false;
+            confirmPaymentBtn.disabled = false;
+            confirmPaymentBtn.textContent = originalButtonText;
         }
-
-        displayCart();
-
-        checkoutModal.style.display = "none";
-
-        alert("Payment Successful!");
-        renderReceipt(sale);
-        receiptModal.style.display = "flex";
-
     });
 }
 
