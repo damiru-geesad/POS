@@ -1192,7 +1192,7 @@ if (confirmPaymentBtn) {
         });
 }
 
-// Transactions Page - Load, filter, and view saved sales
+// Transactions Page - Load sales from the database, filter, and view details
 
 const transactionTableBody = document.getElementById("transactionTableBody");
 
@@ -1203,10 +1203,9 @@ if (transactionTableBody) {
     const transactionModal = document.getElementById("transactionModal");
     const transactionDetails = document.getElementById("transactionDetails");
     const closeTransactionModal = document.getElementById("closeTransactionModal");
-
-    function getSavedSales() {
-        return JSON.parse(localStorage.getItem("sales") || "[]");
-    }
+    let transactionSales = [];
+    let transactionLoading = true;
+    let transactionLoadError = "";
 
     function formatTransactionMoney(amount) {
         const value = Number(amount);
@@ -1230,6 +1229,13 @@ if (transactionTableBody) {
         return year + "-" + month + "-" + day;
     }
 
+    function setTransactionStatistics(value) {
+        document.getElementById("totalTransactions").textContent = value;
+        document.getElementById("completedTransactions").textContent = value;
+        document.getElementById("pendingTransactions").textContent = value;
+        document.getElementById("cancelledTransactions").textContent = value;
+    }
+
     function updateTransactionStatistics(sales) {
         document.getElementById("totalTransactions").textContent = sales.length;
         document.getElementById("completedTransactions").textContent =
@@ -1247,8 +1253,39 @@ if (transactionTableBody) {
         return cell;
     }
 
+    function renderTransactionMessage(message, allowRetry) {
+        transactionTableBody.innerHTML = "";
+        const row = document.createElement("tr");
+        const cell = addTransactionCell(row, message);
+        cell.colSpan = 7;
+
+        if (allowRetry) {
+            const retryButton = document.createElement("button");
+            retryButton.type = "button";
+            retryButton.className = "view-btn";
+            retryButton.textContent = "Retry";
+            retryButton.addEventListener("click", loadTransactions);
+            cell.appendChild(document.createTextNode(" "));
+            cell.appendChild(retryButton);
+        }
+
+        transactionTableBody.appendChild(row);
+    }
+
     function renderTransactions() {
-        const sales = getSavedSales();
+        if (transactionLoading) {
+            setTransactionStatistics("—");
+            renderTransactionMessage("Loading transactions...", false);
+            return;
+        }
+
+        if (transactionLoadError) {
+            setTransactionStatistics("—");
+            renderTransactionMessage(transactionLoadError, true);
+            return;
+        }
+
+        const sales = transactionSales;
         const searchValue = transactionSearch.value.trim().toLowerCase();
         const selectedDate = transactionDateFilter.value;
         const selectedStatus = transactionStatusFilter.value;
@@ -1307,6 +1344,76 @@ if (transactionTableBody) {
         });
     }
 
+    async function loadTransactions() {
+        transactionLoading = true;
+        transactionLoadError = "";
+        renderTransactions();
+
+        try {
+            const response = await fetch("http://localhost:5000/api/sales");
+            let result;
+
+            try {
+                result = await response.json();
+            } catch (error) {
+                throw new Error("Sales API returned an invalid response.");
+            }
+
+            if (!response.ok) {
+                throw new Error(result.message || `Sales API returned HTTP ${response.status}`);
+            }
+
+            if (!Array.isArray(result)) {
+                throw new Error("Sales API returned an invalid response.");
+            }
+
+            transactionSales = result.map(function(sale) {
+                if (
+                    !sale ||
+                    typeof sale !== "object" ||
+                    typeof sale.invoice_number !== "string"
+                ) {
+                    throw new Error("Sales API returned an invalid transaction.");
+                }
+
+                const items = Array.isArray(sale.items)
+                    ? sale.items.map(function(item) {
+                        return {
+                            code: item.product_code,
+                            name: item.product_name || item.product_code ||
+                                `Product ${item.product_id || ""}`,
+                            price: Number(item.unit_price),
+                            quantity: Number(item.quantity),
+                            subtotal: Number(item.subtotal)
+                        };
+                    })
+                    : [];
+
+                return {
+                    invoiceId: sale.invoice_number,
+                    date: sale.created_at,
+                    customer: sale.customer || "Walk-in Customer",
+                    paymentMethod: sale.payment_method,
+                    subtotal: Number(sale.subtotal),
+                    discount: Number(sale.discount),
+                    tax: Number(sale.tax),
+                    total: Number(sale.total),
+                    cashReceived: null,
+                    change: null,
+                    status: sale.status || "Completed",
+                    items: items
+                };
+            });
+        } catch (error) {
+            console.error("Error loading transactions:", error);
+            transactionLoadError = "Unable to load transactions. " +
+                (error.message || "Check the backend connection.");
+        } finally {
+            transactionLoading = false;
+            renderTransactions();
+        }
+    }
+
     function addTransactionDetail(label, value) {
         const line = document.createElement("p");
         const labelElement = document.createElement("strong");
@@ -1317,12 +1424,12 @@ if (transactionTableBody) {
     }
 
     function showTransactionDetails(invoiceId) {
-        const sale = getSavedSales().find(function(transaction) {
+        const sale = transactionSales.find(function(transaction) {
             return String(transaction.invoiceId) === invoiceId;
         });
 
         if (!sale) {
-            alert("This transaction could not be found in saved sales.");
+            alert("This transaction could not be found.");
             return;
         }
 
@@ -1355,7 +1462,9 @@ if (transactionTableBody) {
             addTransactionCell(itemRow, formatTransactionMoney(item.price));
             addTransactionCell(
                 itemRow,
-                formatTransactionMoney(Number(item.price) * Number(item.quantity))
+                formatTransactionMoney(Number.isFinite(item.subtotal)
+                    ? item.subtotal
+                    : Number(item.price) * Number(item.quantity))
             );
             tableBody.appendChild(itemRow);
         });
@@ -1364,9 +1473,16 @@ if (transactionTableBody) {
 
         addTransactionDetail("Subtotal", formatTransactionMoney(sale.subtotal));
         addTransactionDetail("Discount", formatTransactionMoney(sale.discount));
+        addTransactionDetail("Tax", formatTransactionMoney(sale.tax));
         addTransactionDetail("Total", formatTransactionMoney(sale.total));
-        addTransactionDetail("Cash received", formatTransactionMoney(sale.cashReceived));
-        addTransactionDetail("Change", formatTransactionMoney(sale.change));
+        addTransactionDetail(
+            "Cash received",
+            sale.cashReceived === null ? "Not recorded" : formatTransactionMoney(sale.cashReceived)
+        );
+        addTransactionDetail(
+            "Change",
+            sale.change === null ? "Not recorded" : formatTransactionMoney(sale.change)
+        );
 
         transactionModal.style.display = "flex";
         closeTransactionModal.focus();
@@ -1399,7 +1515,7 @@ if (transactionTableBody) {
         }
     });
 
-    renderTransactions();
+    loadTransactions();
 }
 
 function getSmartPOSAvailableStock(product) {

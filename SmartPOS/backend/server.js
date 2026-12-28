@@ -60,6 +60,124 @@ function generateInvoiceNumber() {
     return `INV-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
 }
 
+// GET - Retrieve sales and their purchased items
+app.get("/api/sales", async (req, res) => {
+    if (
+        (req.query.search !== undefined && typeof req.query.search !== "string") ||
+        (req.query.date !== undefined && typeof req.query.date !== "string")
+    ) {
+        return res.status(400).json({
+            message: "Search and date filters must each have one value"
+        });
+    }
+
+    const search = req.query.search ? req.query.search.trim() : "";
+    const selectedDate = req.query.date ? req.query.date.trim() : "";
+
+    if (search.length > 100) {
+        return res.status(400).json({
+            message: "Invoice search must be 100 characters or fewer"
+        });
+    }
+
+    if (selectedDate) {
+        const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+            ? new Date(`${selectedDate}T00:00:00.000Z`)
+            : null;
+
+        if (
+            !parsedDate ||
+            Number.isNaN(parsedDate.getTime()) ||
+            parsedDate.toISOString().slice(0, 10) !== selectedDate
+        ) {
+            return res.status(400).json({
+                message: "Date must be a valid date in YYYY-MM-DD format"
+            });
+        }
+    }
+
+    try {
+        const conditions = [];
+        const values = [];
+
+        if (search) {
+            conditions.push("invoice_number LIKE ?");
+            values.push(`%${search}%`);
+        }
+
+        if (selectedDate) {
+            conditions.push("DATE(created_at) = ?");
+            values.push(selectedDate);
+        }
+
+        const whereClause = conditions.length > 0
+            ? `WHERE ${conditions.join(" AND ")}`
+            : "";
+        const [sales] = await db.query(
+            `SELECT id, invoice_number, subtotal, discount, tax, total, payment_method, created_at
+             FROM sales
+             ${whereClause}
+             ORDER BY created_at DESC, id DESC`,
+            values
+        );
+
+        if (sales.length === 0) {
+            return res.status(200).json([]);
+        }
+
+        const saleIds = sales.map(function(sale) {
+            return sale.id;
+        });
+        const [saleItems] = await db.query(
+            `SELECT si.sale_id, si.product_id, p.product_name, p.product_code,
+                    si.quantity, si.unit_price, si.subtotal
+             FROM sale_items si
+             LEFT JOIN products p ON p.id = si.product_id
+             WHERE si.sale_id IN (?)
+             ORDER BY si.id`,
+            [saleIds]
+        );
+        const itemsBySaleId = new Map();
+
+        saleItems.forEach(function(item) {
+            if (!itemsBySaleId.has(item.sale_id)) {
+                itemsBySaleId.set(item.sale_id, []);
+            }
+
+            itemsBySaleId.get(item.sale_id).push({
+                product_id: item.product_id,
+                product_name: item.product_name,
+                product_code: item.product_code,
+                quantity: item.quantity,
+                unit_price: Number(item.unit_price),
+                subtotal: Number(item.subtotal)
+            });
+        });
+
+        res.status(200).json(sales.map(function(sale) {
+            return {
+                id: sale.id,
+                invoice_number: sale.invoice_number,
+                subtotal: Number(sale.subtotal),
+                discount: Number(sale.discount || 0),
+                tax: Number(sale.tax || 0),
+                total: Number(sale.total),
+                payment_method: sale.payment_method,
+                created_at: sale.created_at,
+                customer: "Walk-in Customer",
+                status: "Completed",
+                items: itemsBySaleId.get(sale.id) || []
+            };
+        }));
+    } catch (error) {
+        console.error("Error fetching sales:", error);
+
+        res.status(500).json({
+            message: "Failed to fetch sales"
+        });
+    }
+});
+
 // POST - Create a sale and reduce product stock atomically
 app.post("/api/sales", async (req, res) => {
     let connection;
