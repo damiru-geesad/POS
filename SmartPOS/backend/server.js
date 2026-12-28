@@ -178,6 +178,131 @@ app.get("/api/sales", async (req, res) => {
     }
 });
 
+// GET - Aggregate report statistics and revenue by day/month
+app.get("/api/reports/sales", async (req, res) => {
+    if (
+        (req.query.startDate !== undefined && typeof req.query.startDate !== "string") ||
+        (req.query.endDate !== undefined && typeof req.query.endDate !== "string")
+    ) {
+        return res.status(400).json({
+            message: "Start and end dates must each have one value"
+        });
+    }
+
+    const startDate = req.query.startDate ? req.query.startDate.trim() : "";
+    const endDate = req.query.endDate ? req.query.endDate.trim() : "";
+
+    function isValidDate(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return false;
+        }
+
+        const date = new Date(`${value}T00:00:00.000Z`);
+        return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }
+
+    if ((startDate && !isValidDate(startDate)) || (endDate && !isValidDate(endDate))) {
+        return res.status(400).json({
+            message: "Dates must be valid dates in YYYY-MM-DD format"
+        });
+    }
+
+    if (startDate && endDate && startDate > endDate) {
+        return res.status(400).json({
+            message: "Start date must not be after end date"
+        });
+    }
+
+    const conditions = ["s.created_at IS NOT NULL"];
+    const values = [];
+
+    if (startDate) {
+        conditions.push("s.created_at >= ?");
+        values.push(`${startDate} 00:00:00`);
+    }
+
+    if (endDate) {
+        conditions.push("s.created_at < DATE_ADD(?, INTERVAL 1 DAY)");
+        values.push(endDate);
+    }
+
+    const whereClause = conditions.length > 0
+        ? `WHERE ${conditions.join(" AND ")}`
+        : "";
+
+    try {
+        const [summaryRows, productRows, dailyRows, monthlyRows] = await Promise.all([
+            db.query(
+                `SELECT COUNT(*) AS total_transactions,
+                        COALESCE(SUM(s.total), 0) AS total_revenue
+                 FROM sales s
+                 ${whereClause}`,
+                values
+            ),
+            // Aggregate items separately so a sale with multiple items cannot multiply its revenue.
+            db.query(
+                `SELECT COALESCE(SUM(si.quantity), 0) AS products_sold
+                 FROM sale_items si
+                 INNER JOIN sales s ON s.id = si.sale_id
+                 ${whereClause}`,
+                values
+            ),
+            db.query(
+                `SELECT DATE_FORMAT(s.created_at, '%Y-%m-%d') AS period,
+                        COUNT(*) AS transactions,
+                        COALESCE(SUM(s.total), 0) AS revenue
+                 FROM sales s
+                 ${whereClause}
+                 GROUP BY DATE_FORMAT(s.created_at, '%Y-%m-%d')
+                 ORDER BY period ASC`,
+                values
+            ),
+            db.query(
+                `SELECT DATE_FORMAT(s.created_at, '%Y-%m') AS period,
+                        COUNT(*) AS transactions,
+                        COALESCE(SUM(s.total), 0) AS revenue
+                 FROM sales s
+                 ${whereClause}
+                 GROUP BY DATE_FORMAT(s.created_at, '%Y-%m')
+                 ORDER BY period ASC`,
+                values
+            )
+        ]);
+        const summary = summaryRows[0][0];
+
+        res.status(200).json({
+            summary: {
+                total_revenue: Number(summary.total_revenue),
+                total_transactions: Number(summary.total_transactions),
+                average_transaction_value: Number(summary.total_transactions) > 0
+                    ? Number(summary.total_revenue) / Number(summary.total_transactions)
+                    : 0,
+                products_sold: Number(productRows[0][0].products_sold)
+            },
+            daily: dailyRows[0].map(function(row) {
+                return {
+                    period: row.period,
+                    transactions: Number(row.transactions),
+                    revenue: Number(row.revenue)
+                };
+            }),
+            monthly: monthlyRows[0].map(function(row) {
+                return {
+                    period: row.period,
+                    transactions: Number(row.transactions),
+                    revenue: Number(row.revenue)
+                };
+            })
+        });
+    } catch (error) {
+        console.error("Error fetching sales report:", error);
+
+        res.status(500).json({
+            message: "Failed to fetch sales report"
+        });
+    }
+});
+
 // POST - Create a sale and reduce product stock atomically
 app.post("/api/sales", async (req, res) => {
     let connection;
