@@ -413,6 +413,36 @@ th{
     overflow-x: auto;
 }
 
+.stock-adjustment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.stock-adjustment-cancel {
+    padding: 12px 20px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+}
+
+.stock-adjustment-message {
+    margin-top: 15px;
+    padding: 10px 12px;
+    border-radius: 6px;
+}
+
+.stock-adjustment-message.success {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.stock-adjustment-message.error {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
 .stock-in,
 .stock-low,
 .stock-out {

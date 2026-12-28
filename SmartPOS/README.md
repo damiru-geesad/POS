@@ -13,7 +13,7 @@ The system provides essential features for managing shop products, processing sa
 - **Dashboard** – View sales summaries, recent transactions, top-selling products, and stock alerts.
 - **Point of Sale (POS)** – Search products, manage cart items, calculate totals, and process payments.
 - **Product Management** – Add, edit, delete, and search products.
-- **Inventory Management** – Monitor stock levels and identify low-stock products.
+- **Inventory Management** – Monitor stock levels, identify low-stock products, and add or remove stock quantities directly in MySQL.
 - **Sales Reports** – View revenue, transactions, products sold, and sales charts.
 - **Transaction Management** – View and filter sales history.
 - **Receipt Printing** – Generate and print customer receipts.

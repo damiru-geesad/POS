@@ -142,7 +142,7 @@
                         <p>View and manage product quantities</p>
                     </div>
 
-                    <button>
+                    <button class="add-product-btn" id="inventoryAdjustStockButton" type="button">
                         <i class="fa-solid fa-plus"></i>
                         Update Stock
                     </button>
@@ -185,6 +185,56 @@
                 </div>
 
             </section>
+
+            <div class="modal" id="stockAdjustmentModal" role="dialog" aria-modal="true" aria-labelledby="stockAdjustmentTitle">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 id="stockAdjustmentTitle">Update Stock</h2>
+                        <button class="close-btn" id="closeStockAdjustmentBtn" type="button" aria-label="Close">
+                            &times;
+                        </button>
+                    </div>
+
+                    <form id="stockAdjustmentForm">
+                        <div class="form-group">
+                            <label for="stockAdjustmentProduct">Product</label>
+                            <select id="stockAdjustmentProduct" required>
+                                <option value="">Select a product</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="stockAdjustmentOperation">Adjustment</label>
+                            <select id="stockAdjustmentOperation" required>
+                                <option value="add">Add stock</option>
+                                <option value="remove">Remove stock</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="stockAdjustmentQuantity">Quantity</label>
+                            <input
+                                type="number"
+                                id="stockAdjustmentQuantity"
+                                min="1"
+                                step="1"
+                                placeholder="Enter a whole number"
+                                required
+                            >
+                        </div>
+
+                        <div class="stock-adjustment-actions">
+                            <button class="add-product-btn" id="saveStockAdjustmentBtn" type="submit">
+                                Save Adjustment
+                            </button>
+                            <button class="stock-adjustment-cancel" id="cancelStockAdjustmentBtn" type="button">
+                                Cancel
+                            </button>
+                        </div>
+                        <p class="stock-adjustment-message" id="stockAdjustmentMessage" role="status" hidden></p>
+                    </form>
+                </div>
+            </div>
         </main>
 
     </div>

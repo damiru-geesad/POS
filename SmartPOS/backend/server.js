@@ -321,6 +321,117 @@ app.get("/api/products", async (req, res) => {
     }
 });
 
+// PATCH - Adjust a product's stock without changing its other fields
+app.patch("/api/products/:id/stock", async (req, res) => {
+    const productId = Number(req.params.id);
+    const requestBody = req.body || {};
+    const { operation, quantity } = requestBody;
+
+    if (!Number.isSafeInteger(productId) || productId <= 0) {
+        return res.status(400).json({
+            message: "Invalid product ID"
+        });
+    }
+
+    if (operation !== "add" && operation !== "remove") {
+        return res.status(400).json({
+            message: "Operation must be add or remove"
+        });
+    }
+
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+        return res.status(400).json({
+            message: "Quantity must be a positive whole number"
+        });
+    }
+
+    const maximumStock = 2147483647;
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [products] = await connection.query(
+            "SELECT id, quantity FROM products WHERE id = ? FOR UPDATE",
+            [productId]
+        );
+
+        if (products.length === 0) {
+            const error = new Error("Product not found");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        const currentStock = Number(products[0].quantity);
+        if (!Number.isSafeInteger(currentStock) || currentStock < 0) {
+            const error = new Error("Product has invalid stock data");
+            error.statusCode = 500;
+            throw error;
+        }
+
+        const updatedQuantity = operation === "add"
+            ? currentStock + quantity
+            : currentStock - quantity;
+
+        if (updatedQuantity < 0) {
+            const error = new Error("Insufficient stock for this adjustment");
+            error.statusCode = 409;
+            throw error;
+        }
+
+        if (!Number.isSafeInteger(updatedQuantity) || updatedQuantity > maximumStock) {
+            const error = new Error("Adjusted stock exceeds the maximum supported quantity");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const [updateResult] = await connection.query(
+            "UPDATE products SET quantity = ? WHERE id = ?",
+            [updatedQuantity, productId]
+        );
+
+        if (updateResult.affectedRows !== 1) {
+            const error = new Error("Product stock could not be updated");
+            error.statusCode = 500;
+            throw error;
+        }
+
+        await connection.commit();
+        transactionStarted = false;
+
+        res.status(200).json({
+            message: "Stock adjusted successfully",
+            product: {
+                id: productId,
+                quantity: updatedQuantity
+            }
+        });
+    } catch (error) {
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Error rolling back stock adjustment:", rollbackError);
+            }
+        }
+
+        if (!error.statusCode) {
+            console.error("Error adjusting product stock:", error);
+        }
+
+        res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Failed to adjust product stock"
+        });
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
+
 // POST - Add New Product
 app.post("/api/products", async (req, res) => {
     try {

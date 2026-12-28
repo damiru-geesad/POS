@@ -1414,6 +1414,14 @@ const inventoryTableBody = document.getElementById("inventoryTableBody");
 if (inventoryTableBody) {
     const inventorySearch = document.getElementById("inventorySearch");
     const inventoryStatusFilter = document.getElementById("inventoryStatusFilter");
+    const stockAdjustmentButton = document.getElementById("inventoryAdjustStockButton");
+    const stockAdjustmentModal = document.getElementById("stockAdjustmentModal");
+    const stockAdjustmentForm = document.getElementById("stockAdjustmentForm");
+    const stockAdjustmentProduct = document.getElementById("stockAdjustmentProduct");
+    const stockAdjustmentOperation = document.getElementById("stockAdjustmentOperation");
+    const stockAdjustmentQuantity = document.getElementById("stockAdjustmentQuantity");
+    const stockAdjustmentMessage = document.getElementById("stockAdjustmentMessage");
+    const saveStockAdjustmentButton = document.getElementById("saveStockAdjustmentBtn");
     const inventoryStatElements = [
         document.getElementById("inventoryTotalProducts"),
         document.getElementById("inventoryTotalStockUnits"),
@@ -1561,22 +1569,161 @@ if (inventoryTableBody) {
                 }
 
                 return {
+                    id: Number(product.id),
                     code: product.product_code == null ? "" : String(product.product_code),
                     name: product.product_name == null ? "" : String(product.product_name),
                     category: product.category == null ? "" : String(product.category),
                     quantity: quantity
                 };
             });
+
+            if (inventoryProducts.some(function(product) {
+                return !Number.isSafeInteger(product.id) || product.id <= 0;
+            })) {
+                throw new Error("Products API returned an invalid product ID");
+            }
+
+            renderStockAdjustmentProducts();
+            return true;
         } catch (error) {
             console.error("Error loading inventory products:", error);
             inventoryLoadError = "Unable to load inventory. " +
                 (error.message || "Check the backend connection.") +
                 " Refresh the page to try again.";
+            return false;
         } finally {
             inventoryLoading = false;
             renderInventory();
         }
     }
+
+    function renderStockAdjustmentProducts() {
+        const selectedProductId = stockAdjustmentProduct.value;
+        stockAdjustmentProduct.innerHTML = '<option value="">Select a product</option>';
+
+        inventoryProducts.forEach(function(product) {
+            const option = document.createElement("option");
+            option.value = String(product.id);
+            option.textContent = `${product.name || "Unnamed product"} (${product.code || "No code"}) - ${product.quantity} in stock`;
+            stockAdjustmentProduct.appendChild(option);
+        });
+
+        if (inventoryProducts.some(function(product) {
+            return String(product.id) === selectedProductId;
+        })) {
+            stockAdjustmentProduct.value = selectedProductId;
+        }
+    }
+
+    function setStockAdjustmentMessage(message, isError) {
+        stockAdjustmentMessage.textContent = message;
+        stockAdjustmentMessage.className = "stock-adjustment-message " +
+            (isError ? "error" : "success");
+        stockAdjustmentMessage.hidden = false;
+    }
+
+    function closeStockAdjustmentModal() {
+        stockAdjustmentModal.style.display = "none";
+        stockAdjustmentMessage.hidden = true;
+    }
+
+    stockAdjustmentButton.addEventListener("click", function() {
+        renderStockAdjustmentProducts();
+        stockAdjustmentForm.reset();
+        stockAdjustmentMessage.hidden = true;
+        stockAdjustmentModal.style.display = "flex";
+        stockAdjustmentProduct.focus();
+    });
+
+    document.getElementById("closeStockAdjustmentBtn").addEventListener(
+        "click",
+        closeStockAdjustmentModal
+    );
+    document.getElementById("cancelStockAdjustmentBtn").addEventListener(
+        "click",
+        closeStockAdjustmentModal
+    );
+
+    stockAdjustmentModal.addEventListener("click", function(event) {
+        if (event.target === stockAdjustmentModal) {
+            closeStockAdjustmentModal();
+        }
+    });
+
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape" && stockAdjustmentModal.style.display === "flex") {
+            closeStockAdjustmentModal();
+        }
+    });
+
+    stockAdjustmentForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
+        stockAdjustmentMessage.hidden = true;
+
+        if (!stockAdjustmentForm.reportValidity()) {
+            return;
+        }
+
+        const productId = Number(stockAdjustmentProduct.value);
+        const quantity = Number(stockAdjustmentQuantity.value);
+        const operation = stockAdjustmentOperation.value;
+
+        if (!Number.isSafeInteger(productId) || productId <= 0) {
+            setStockAdjustmentMessage("Please select a valid product.", true);
+            return;
+        }
+
+        if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+            setStockAdjustmentMessage("Quantity must be a positive whole number.", true);
+            return;
+        }
+
+        saveStockAdjustmentButton.disabled = true;
+
+        try {
+            const response = await fetch(
+                `http://localhost:5000/api/products/${productId}/stock`,
+                {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ operation: operation, quantity: quantity })
+                }
+            );
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || `Stock adjustment failed (HTTP ${response.status})`);
+            }
+
+            if (
+                !result.product ||
+                result.product.id !== productId ||
+                !Number.isSafeInteger(result.product.quantity) ||
+                result.product.quantity < 0
+            ) {
+                throw new Error("Stock API returned an invalid updated quantity");
+            }
+
+            const refreshed = await loadInventoryProducts();
+            if (!refreshed) {
+                setStockAdjustmentMessage(
+                    "Stock was saved, but inventory could not be refreshed. Please refresh the page.",
+                    true
+                );
+                return;
+            }
+
+            setStockAdjustmentMessage(
+                `Stock updated successfully. Available stock: ${result.product.quantity}.`,
+                false
+            );
+        } catch (error) {
+            console.error("Error adjusting inventory stock:", error);
+            setStockAdjustmentMessage(error.message || "Unable to update stock.", true);
+        } finally {
+            saveStockAdjustmentButton.disabled = false;
+        }
+    });
 
     inventorySearch.addEventListener("input", renderInventory);
     inventoryStatusFilter.addEventListener("change", renderInventory);
