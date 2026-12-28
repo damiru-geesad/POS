@@ -303,6 +303,111 @@ app.get("/api/reports/sales", async (req, res) => {
     }
 });
 
+// GET - Summarize products, sales, and stock alerts for the Dashboard
+app.get("/api/dashboard/summary", async (req, res) => {
+    const thresholdValue = req.query.lowStockThreshold;
+    let lowStockThreshold = 10;
+
+    if (thresholdValue !== undefined) {
+        if (typeof thresholdValue !== "string" || thresholdValue.trim() === "") {
+            return res.status(400).json({
+                message: "Low stock threshold must be a non-negative whole number"
+            });
+        }
+
+        lowStockThreshold = Number(thresholdValue);
+        if (!Number.isSafeInteger(lowStockThreshold) || lowStockThreshold < 0) {
+            return res.status(400).json({
+                message: "Low stock threshold must be a non-negative whole number"
+            });
+        }
+    }
+
+    try {
+        const [productSummaryRows, salesSummaryRows, recentSalesRows, topProductsRows, stockAlertRows] =
+            await Promise.all([
+                db.query(
+                    `SELECT COUNT(*) AS total_products,
+                            COALESCE(SUM(CASE WHEN quantity > 0 AND quantity <= ? THEN 1 ELSE 0 END), 0)
+                                AS low_stock_products,
+                            COALESCE(SUM(CASE WHEN quantity IS NULL OR quantity <= 0 THEN 1 ELSE 0 END), 0)
+                                AS out_of_stock_products
+                     FROM products`,
+                    [lowStockThreshold]
+                ),
+                db.query(
+                    `SELECT COUNT(*) AS total_sales,
+                            COALESCE(SUM(total), 0) AS total_revenue
+                     FROM sales`
+                ),
+                db.query(
+                    `SELECT invoice_number, total, created_at
+                     FROM sales
+                     ORDER BY created_at DESC, id DESC
+                     LIMIT 5`
+                ),
+                db.query(
+                    `SELECT p.product_name, p.product_code, SUM(si.quantity) AS quantity_sold
+                     FROM sale_items si
+                     INNER JOIN sales s ON s.id = si.sale_id
+                     INNER JOIN products p ON p.id = si.product_id
+                     GROUP BY p.id, p.product_name, p.product_code
+                     ORDER BY quantity_sold DESC, p.product_name ASC
+                     LIMIT 5`
+                ),
+                db.query(
+                    `SELECT product_name, product_code, quantity
+                     FROM products
+                     WHERE quantity IS NULL OR quantity <= 0
+                        OR (quantity > 0 AND quantity <= ?)
+                     ORDER BY COALESCE(quantity, 0) ASC, product_name ASC`,
+                    [lowStockThreshold]
+                )
+            ]);
+        const productSummary = productSummaryRows[0][0];
+        const salesSummary = salesSummaryRows[0][0];
+
+        res.status(200).json({
+            summary: {
+                total_products: Number(productSummary.total_products),
+                total_sales: Number(salesSummary.total_sales),
+                total_revenue: Number(salesSummary.total_revenue),
+                low_stock_products: Number(productSummary.low_stock_products),
+                out_of_stock_products: Number(productSummary.out_of_stock_products)
+            },
+            recent_transactions: recentSalesRows[0].map(function(sale) {
+                return {
+                    invoice_number: sale.invoice_number,
+                    created_at: sale.created_at,
+                    customer: "Walk-in Customer",
+                    total: Number(sale.total),
+                    status: "Completed"
+                };
+            }),
+            top_selling_products: topProductsRows[0].map(function(product) {
+                return {
+                    product_name: product.product_name,
+                    product_code: product.product_code,
+                    quantity_sold: Number(product.quantity_sold)
+                };
+            }),
+            stock_alerts: stockAlertRows[0].map(function(product) {
+                return {
+                    product_name: product.product_name,
+                    product_code: product.product_code,
+                    quantity: product.quantity
+                };
+            })
+        });
+    } catch (error) {
+        console.error("Error fetching Dashboard summary:", error);
+
+        res.status(500).json({
+            message: "Failed to fetch Dashboard summary"
+        });
+    }
+});
+
 // POST - Create a sale and reduce product stock atomically
 app.post("/api/sales", async (req, res) => {
     let connection;
