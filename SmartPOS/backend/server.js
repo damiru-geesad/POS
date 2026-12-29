@@ -1,12 +1,22 @@
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const crypto = require("crypto");
 const db = require("./db");
-require("dotenv").config();
+const authRouter = require("./auth");
 
 const app = express();
-app.use(cors());
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN;
+
+app.use(cors({
+    origin: (origin, callback) => {
+        callback(null, Boolean(FRONTEND_ORIGIN && origin === FRONTEND_ORIGIN));
+    },
+    credentials: true
+}));
 app.use(express.json());
+app.use("/api/auth", authRouter);
 
 const PORT = 5000;
 
