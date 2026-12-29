@@ -1,4 +1,5 @@
 const readline = require("node:readline");
+const readlinePromises = require("node:readline/promises");
 const bcrypt = require("bcrypt");
 const db = require("./db");
 
@@ -65,7 +66,7 @@ async function promptForAdmin() {
         throw new Error("Run this command from an interactive terminal.");
     }
 
-    const terminal = readline.createInterface({
+    const terminal = readlinePromises.createInterface({
         input: process.stdin,
         output: process.stdout
     });
