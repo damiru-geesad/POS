@@ -457,14 +457,42 @@ router.post(
             }
 
             const passwordHash = await bcrypt.hash(newPassword, 12);
-            await db.execute(
+            const [updateResult] = await db.execute(
                 `UPDATE users
                  SET password_hash = ?, must_change_password = FALSE,
                      auth_version = auth_version + 1
-                 WHERE id = ?`,
-                [passwordHash, req.auth.userId]
+                 WHERE id = ? AND auth_version = ?`,
+                [passwordHash, req.auth.userId, req.auth.authVersion]
             );
 
+            if (updateResult.affectedRows !== 1) {
+                return res.status(401).json({
+                    message: "Authentication required"
+                });
+            }
+
+            const authVersion = req.auth.authVersion + 1;
+            let token;
+
+            try {
+                token = jwt.sign(
+                    { role: req.auth.role, auth_version: authVersion },
+                    getJwtSecret(),
+                    {
+                        algorithm: "HS256",
+                        subject: String(req.auth.userId),
+                        expiresIn: process.env.JWT_EXPIRES_IN || "15m"
+                    }
+                );
+            } catch (error) {
+                console.error("JWT refresh after password change failed:", error.name);
+                clearAuthCookie(res);
+                return res.status(503).json({
+                    message: "Authentication service unavailable"
+                });
+            }
+
+            setAuthCookie(res, token);
             return res.status(200).json({
                 message: "Password changed successfully"
             });
