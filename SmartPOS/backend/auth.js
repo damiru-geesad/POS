@@ -232,6 +232,22 @@ function requireBusinessAccess(req, res, next) {
     });
 }
 
+function requireAdmin(req, res, next) {
+    if (!req.auth) {
+        return res.status(401).json({
+            message: "Authentication required"
+        });
+    }
+
+    if (req.auth.role !== "admin") {
+        return res.status(403).json({
+            message: "Admin access required"
+        });
+    }
+
+    next();
+}
+
 router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res) => {
     const requestBody = req.body;
     const username = requestBody && typeof requestBody.username === "string"
@@ -506,5 +522,6 @@ router.post(
 );
 
 router.requireBusinessAccess = requireBusinessAccess;
+router.requireAdmin = requireAdmin;
 
 module.exports = router;

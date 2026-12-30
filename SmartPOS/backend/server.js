@@ -18,8 +18,9 @@ app.use(cors({
 app.use(express.json());
 app.use("/api/auth", authRouter);
 app.use(
-    ["/api/sales", "/api/reports", "/api/dashboard", "/api/products"],
-    authRouter.requireBusinessAccess
+    ["/api/reports", "/api/dashboard", "/api/products"],
+    authRouter.requireBusinessAccess,
+    authRouter.requireAdmin
 );
 
 const PORT = 5000;
