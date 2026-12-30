@@ -23,6 +23,7 @@ app.use(
     authRouter.requireBusinessAccess,
     authRouter.requireAdmin
 );
+app.use("/api/pos/products", authRouter.requireBusinessAccess);
 
 const PORT = 5000;
 
@@ -664,6 +665,24 @@ app.post("/api/sales", async (req, res) => {
         if (connection) {
             connection.release();
         }
+    }
+});
+
+// GET - Return only the product fields needed by POS
+app.get("/api/pos/products", async (req, res) => {
+    try {
+        const [products] = await db.query(
+            `SELECT product_code, product_name, barcode, price, quantity
+             FROM products
+             ORDER BY id DESC`
+        );
+
+        return res.status(200).json(products);
+    } catch (error) {
+        console.error("Error fetching POS products:", error);
+        return res.status(500).json({
+            message: "Failed to fetch products"
+        });
     }
 });
 
