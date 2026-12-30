@@ -328,8 +328,10 @@ router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res
 });
 
 router.post("/logout", requireFrontendOrigin, requireAuthentication, async (req, res) => {
+    let result;
+
     try {
-        await db.execute(
+        [result] = await db.execute(
             `UPDATE users
              SET auth_version = auth_version + 1
              WHERE id = ?`,
@@ -337,8 +339,17 @@ router.post("/logout", requireFrontendOrigin, requireAuthentication, async (req,
         );
     } catch (error) {
         console.error("Logout failed:", error.code || error.name);
+        clearAuthCookie(res);
         return res.status(500).json({
-            message: "Unable to process logout"
+            message: "Unable to complete logout; server-side session revocation could not be completed"
+        });
+    }
+
+    if (result.affectedRows !== 1) {
+        console.error("Logout failed: authenticated user was not updated.");
+        clearAuthCookie(res);
+        return res.status(500).json({
+            message: "Unable to complete logout; server-side session revocation could not be completed"
         });
     }
 
