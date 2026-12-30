@@ -69,6 +69,7 @@ function promptForSmartPOSAuth(overlay, mode, message) {
     return new Promise(function(resolve) {
         form.addEventListener("submit", function(event) {
             event.preventDefault();
+            overlay.querySelector(".smartpos-auth-message").textContent = "";
             const formData = new FormData(form);
             resolve({
                 username: formData.get("username"),
@@ -118,13 +119,15 @@ async function authenticateSmartPOS(overlay) {
 
         try {
             user = await loadSmartPOSAuthUser();
-            message = "";
         } catch (error) {
-            message = error.message;
+            if (!message) {
+                message = error.message;
+            }
         }
 
         if (!user) {
             const credentials = await promptForSmartPOSAuth(overlay, "login", message);
+            message = "";
             let response;
 
             try {
@@ -150,6 +153,8 @@ async function authenticateSmartPOS(overlay) {
                     response,
                     "Unable to sign in."
                 );
+            } else {
+                message = "";
             }
 
             continue;
@@ -164,6 +169,7 @@ async function authenticateSmartPOS(overlay) {
             "password-change",
             message
         );
+        message = "";
 
         if (passwordChange.newPassword !== passwordChange.confirmPassword) {
             message = "The new passwords do not match.";
