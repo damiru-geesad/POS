@@ -1938,3 +1938,90 @@ body.dark-mode .receipt-paper .receipt-shop-header p,
 body.dark-mode .receipt-paper .receipt-footer {
     color: #475569;
 }
+
+.smartpos-auth-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.72);
+}
+
+.smartpos-auth-card {
+    width: min(100%, 420px);
+    padding: 28px;
+    border-radius: 12px;
+    background: #fff;
+    color: #172554;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+
+.smartpos-auth-card h1 {
+    margin-bottom: 18px;
+    font-size: 24px;
+}
+
+.smartpos-auth-message {
+    min-height: 20px;
+    margin-bottom: 12px;
+    color: #b91c1c;
+}
+
+.smartpos-auth-form {
+    display: grid;
+    gap: 14px;
+}
+
+.smartpos-auth-form label {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+}
+
+.smartpos-auth-form input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 16px;
+}
+
+.smartpos-auth-form button,
+.smartpos-logout-button {
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 6px;
+    background: #2563eb;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.smartpos-logout-button {
+    padding: 8px 10px;
+}
+
+.smartpos-auth-form button:hover,
+.smartpos-logout-button:hover {
+    background: #1d4ed8;
+}
+
+.smartpos-auth-form button:disabled,
+.smartpos-logout-button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+body.dark-mode .smartpos-auth-card {
+    background: #1e293b;
+    color: #e2e8f0;
+}
+
+body.dark-mode .smartpos-auth-form input {
+    border-color: #475569;
+    background: #0f172a;
+    color: #e2e8f0;
+}

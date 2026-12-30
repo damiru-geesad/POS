@@ -1,4 +1,301 @@
 
+const SMARTPOS_API_BASE_URL = "http://localhost:5000/api";
+const SMARTPOS_API_ORIGIN = new URL(SMARTPOS_API_BASE_URL).origin;
+const smartposNativeFetch = window.fetch.bind(window);
+let smartposAuthReady = Promise.resolve();
+
+window.fetch = function(resource, options) {
+    let requestUrl;
+
+    try {
+        requestUrl = new URL(
+            typeof resource === "string" ? resource : resource.url,
+            window.location.href
+        );
+    } catch (error) {
+        return smartposNativeFetch(resource, options);
+    }
+
+    if (requestUrl.origin !== SMARTPOS_API_ORIGIN) {
+        return smartposNativeFetch(resource, options);
+    }
+
+    const requestOptions = Object.assign({}, options || {}, {
+        credentials: "include"
+    });
+
+    return smartposAuthReady.then(function() {
+        return smartposNativeFetch(resource, requestOptions);
+    });
+};
+
+function createSmartPOSAuthOverlay() {
+    const overlay = document.createElement("div");
+    overlay.className = "smartpos-auth-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "smartposAuthTitle");
+    document.body.appendChild(overlay);
+    return overlay;
+}
+
+function promptForSmartPOSAuth(overlay, mode, message) {
+    const isPasswordChange = mode === "password-change";
+    const fields = isPasswordChange
+        ? `<label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label>New password<input name="newPassword" type="password" autocomplete="new-password" required></label>
+            <label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" required></label>`
+        : `<label>Username<input name="username" type="text" autocomplete="username" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>`;
+    const title = isPasswordChange ? "Change your password" : "Sign in to SmartPOS";
+    const buttonText = isPasswordChange ? "Change password" : "Sign in";
+
+    overlay.innerHTML = `
+        <section class="smartpos-auth-card">
+            <h1 id="smartposAuthTitle">${title}</h1>
+            <p class="smartpos-auth-message" role="alert"></p>
+            <form class="smartpos-auth-form">
+                ${fields}
+                <button type="submit">${buttonText}</button>
+            </form>
+        </section>
+    `;
+    overlay.querySelector(".smartpos-auth-message").textContent = message || "";
+
+    const form = overlay.querySelector("form");
+    const firstInput = form.querySelector("input");
+    firstInput.focus();
+
+    return new Promise(function(resolve) {
+        form.addEventListener("submit", function(event) {
+            event.preventDefault();
+            const formData = new FormData(form);
+            resolve({
+                username: formData.get("username"),
+                password: formData.get("password"),
+                currentPassword: formData.get("currentPassword"),
+                newPassword: formData.get("newPassword"),
+                confirmPassword: formData.get("confirmPassword")
+            });
+        }, { once: true });
+    });
+}
+
+async function getSmartPOSResponseMessage(response, fallback) {
+    try {
+        const body = await response.json();
+        return body && typeof body.message === "string" ? body.message : fallback;
+    } catch (error) {
+        return fallback;
+    }
+}
+
+async function loadSmartPOSAuthUser() {
+    const response = await smartposNativeFetch(
+        `${SMARTPOS_API_BASE_URL}/auth/me`,
+        { credentials: "include" }
+    );
+
+    if (response.status === 401) {
+        return null;
+    }
+
+    if (!response.ok) {
+        throw new Error(await getSmartPOSResponseMessage(
+            response,
+            "Unable to verify your SmartPOS session."
+        ));
+    }
+
+    return response.json();
+}
+
+async function authenticateSmartPOS(overlay) {
+    let message = "";
+
+    while (true) {
+        let user = null;
+
+        try {
+            user = await loadSmartPOSAuthUser();
+            message = "";
+        } catch (error) {
+            message = error.message;
+        }
+
+        if (!user) {
+            const credentials = await promptForSmartPOSAuth(overlay, "login", message);
+            let response;
+
+            try {
+                response = await smartposNativeFetch(
+                    `${SMARTPOS_API_BASE_URL}/auth/login`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({
+                            username: credentials.username,
+                            password: credentials.password
+                        })
+                    }
+                );
+            } catch (error) {
+                message = "Unable to connect to the SmartPOS authentication service.";
+                continue;
+            }
+
+            if (!response.ok) {
+                message = await getSmartPOSResponseMessage(
+                    response,
+                    "Unable to sign in."
+                );
+            }
+
+            continue;
+        }
+
+        if (!user.must_change_password) {
+            return user;
+        }
+
+        const passwordChange = await promptForSmartPOSAuth(
+            overlay,
+            "password-change",
+            message
+        );
+
+        if (passwordChange.newPassword !== passwordChange.confirmPassword) {
+            message = "The new passwords do not match.";
+            continue;
+        }
+
+        try {
+            const response = await smartposNativeFetch(
+                `${SMARTPOS_API_BASE_URL}/auth/change-password`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        currentPassword: passwordChange.currentPassword,
+                        newPassword: passwordChange.newPassword
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                message = await getSmartPOSResponseMessage(
+                    response,
+                    "Unable to change your password."
+                );
+            } else {
+                message = "";
+            }
+        } catch (error) {
+            message = "Unable to connect to the SmartPOS authentication service.";
+        }
+    }
+}
+
+function applySmartPOSUser(user) {
+    const isAdmin = user.role === "admin";
+    const adminPages = new Set([
+        "index.html",
+        "products.html",
+        "inventory.html",
+        "reports.html",
+        "transactions.html",
+        "settings.html"
+    ]);
+
+    document.querySelectorAll(".profile").forEach(function(profile) {
+        const displayName = user.full_name || user.username;
+        const name = profile.querySelector("span");
+        const avatar = profile.querySelector(".avatar");
+        const logoutButton = document.createElement("button");
+
+        if (name) {
+            name.textContent = `${displayName} (${user.role})`;
+        }
+
+        if (avatar) {
+            avatar.textContent = String(displayName || "U").charAt(0).toUpperCase();
+        }
+
+        logoutButton.className = "smartpos-logout-button";
+        logoutButton.type = "button";
+        logoutButton.textContent = "Log out";
+        logoutButton.addEventListener("click", async function() {
+            logoutButton.disabled = true;
+
+            try {
+                const response = await smartposNativeFetch(
+                    `${SMARTPOS_API_BASE_URL}/auth/logout`,
+                    {
+                        method: "POST",
+                        credentials: "include"
+                    }
+                );
+
+                if (!response.ok) {
+                    window.alert(await getSmartPOSResponseMessage(
+                        response,
+                        "Unable to complete logout."
+                    ));
+                }
+
+                window.location.reload();
+            } catch (error) {
+                logoutButton.disabled = false;
+                window.alert("Unable to connect to the SmartPOS authentication service.");
+            }
+        });
+        profile.appendChild(logoutButton);
+    });
+
+    if (isAdmin) {
+        return;
+    }
+
+    document.querySelectorAll(".menu a").forEach(function(link) {
+        const pageName = new URL(link.href, window.location.href)
+            .pathname
+            .split("/")
+            .pop()
+            .toLowerCase();
+
+        if (adminPages.has(pageName)) {
+            const menuItem = link.closest("li");
+            if (menuItem) {
+                menuItem.hidden = true;
+            }
+        }
+    });
+
+    const currentPage = window.location.pathname.split("/").pop().toLowerCase() || "index.html";
+    if (adminPages.has(currentPage)) {
+        const posLink = Array.from(document.querySelectorAll(".menu a")).find(function(link) {
+            return new URL(link.href, window.location.href)
+                .pathname
+                .split("/")
+                .pop()
+                .toLowerCase() === "pos.html";
+        });
+
+        if (posLink) {
+            window.location.replace(posLink.href);
+        }
+    }
+}
+
+const smartposAuthOverlay = createSmartPOSAuthOverlay();
+smartposAuthReady = authenticateSmartPOS(smartposAuthOverlay).then(function(user) {
+    applySmartPOSUser(user);
+    smartposAuthOverlay.remove();
+    return user;
+});
+
 const SMARTPOS_DEFAULT_SETTINGS = {
     shopName: "SmartPOS General Shop",
     address: "",
@@ -525,7 +822,7 @@ async function loadPOSProducts() {
     }
 
     try {
-        const response = await fetch("http://localhost:5000/api/products");
+        const response = await fetch("http://localhost:5000/api/pos/products");
 
         if (!response.ok) {
             throw new Error("Failed to load products");
