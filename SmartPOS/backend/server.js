@@ -17,6 +17,7 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use("/api/auth", authRouter);
+app.use("/api/sales", authRouter.requireBusinessAccess);
 app.use(
     ["/api/reports", "/api/dashboard", "/api/products"],
     authRouter.requireBusinessAccess,
@@ -76,7 +77,7 @@ function generateInvoiceNumber() {
 }
 
 // GET - Retrieve sales and their purchased items
-app.get("/api/sales", async (req, res) => {
+app.get("/api/sales", authRouter.requireAdmin, async (req, res) => {
     if (
         (req.query.search !== undefined && typeof req.query.search !== "string") ||
         (req.query.date !== undefined && typeof req.query.date !== "string")
