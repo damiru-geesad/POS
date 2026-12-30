@@ -127,7 +127,7 @@ function limitLoginAttempts(req, res, next) {
     next();
 }
 
-function requireAuthentication(req, res, next) {
+async function requireAuthentication(req, res, next) {
     const secret = getJwtSecret();
 
     if (!secret) {
@@ -157,12 +157,50 @@ function requireAuthentication(req, res, next) {
     const userId = payload && typeof payload === "object"
         ? Number(payload.sub)
         : NaN;
+    const tokenAuthVersion = payload && typeof payload === "object"
+        ? payload.auth_version
+        : null;
 
     if (
         !Number.isSafeInteger(userId) ||
         userId <= 0 ||
         !payload ||
-        !["admin", "cashier"].includes(payload.role)
+        !Number.isSafeInteger(tokenAuthVersion) ||
+        tokenAuthVersion < 0
+    ) {
+        return res.status(401).json({
+            message: "Authentication required"
+        });
+    }
+
+    let users;
+
+    try {
+        [users] = await db.execute(
+            `SELECT id, role, must_change_password, auth_version
+             FROM users
+             WHERE id = ?
+             LIMIT 1`,
+            [userId]
+        );
+    } catch (error) {
+        console.error("Authentication database lookup failed:", error.code || error.name);
+        return res.status(500).json({
+            message: "Unable to process authentication"
+        });
+    }
+
+    const user = users[0];
+    const authVersion = user ? Number(user.auth_version) : NaN;
+
+    if (
+        !user ||
+        !Number.isSafeInteger(Number(user.id)) ||
+        Number(user.id) <= 0 ||
+        !["admin", "cashier"].includes(user.role) ||
+        !Number.isSafeInteger(authVersion) ||
+        authVersion < 0 ||
+        tokenAuthVersion !== authVersion
     ) {
         return res.status(401).json({
             message: "Authentication required"
@@ -170,10 +208,28 @@ function requireAuthentication(req, res, next) {
     }
 
     req.auth = {
-        userId: userId,
-        role: payload.role
+        userId: Number(user.id),
+        role: user.role,
+        mustChangePassword: Boolean(Number(user.must_change_password)),
+        authVersion: authVersion
     };
     next();
+}
+
+function requirePasswordChangeComplete(req, res, next) {
+    if (req.auth.mustChangePassword) {
+        return res.status(403).json({
+            message: "Password change required"
+        });
+    }
+
+    next();
+}
+
+function requireBusinessAccess(req, res, next) {
+    return requireAuthentication(req, res, () => {
+        requirePasswordChangeComplete(req, res, next);
+    });
 }
 
 router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res) => {
@@ -201,7 +257,7 @@ router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res
 
     try {
         [users] = await db.execute(
-            `SELECT id, full_name, username, password_hash, must_change_password, role
+            `SELECT id, full_name, username, password_hash, must_change_password, role, auth_version
              FROM users
              WHERE username = ?
              LIMIT 1`,
@@ -215,6 +271,7 @@ router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res
     }
 
     const user = users[0];
+    const authVersion = user ? Number(user.auth_version) : NaN;
 
     if (
         !user ||
@@ -222,7 +279,9 @@ router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res
         !BCRYPT_HASH_PATTERN.test(user.password_hash) ||
         !["admin", "cashier"].includes(user.role) ||
         !Number.isSafeInteger(Number(user.id)) ||
-        Number(user.id) <= 0
+        Number(user.id) <= 0 ||
+        !Number.isSafeInteger(authVersion) ||
+        authVersion < 0
     ) {
         return res.status(401).json({
             message: "Invalid username or password"
@@ -247,7 +306,7 @@ router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res
 
     try {
         token = jwt.sign(
-            { role: user.role },
+            { role: user.role, auth_version: authVersion },
             secret,
             {
                 algorithm: "HS256",
@@ -268,9 +327,23 @@ router.post("/login", requireFrontendOrigin, limitLoginAttempts, async (req, res
     });
 });
 
-router.post("/logout", requireFrontendOrigin, (req, res) => {
+router.post("/logout", requireFrontendOrigin, requireAuthentication, async (req, res) => {
+    try {
+        await db.execute(
+            `UPDATE users
+             SET auth_version = auth_version + 1
+             WHERE id = ?`,
+            [req.auth.userId]
+        );
+    } catch (error) {
+        console.error("Logout failed:", error.code || error.name);
+        return res.status(500).json({
+            message: "Unable to process logout"
+        });
+    }
+
     clearAuthCookie(res);
-    res.status(200).json({
+    return res.status(200).json({
         message: "Logged out"
     });
 });
@@ -375,7 +448,8 @@ router.post(
             const passwordHash = await bcrypt.hash(newPassword, 12);
             await db.execute(
                 `UPDATE users
-                 SET password_hash = ?, must_change_password = FALSE
+                 SET password_hash = ?, must_change_password = FALSE,
+                     auth_version = auth_version + 1
                  WHERE id = ?`,
                 [passwordHash, req.auth.userId]
             );
@@ -391,5 +465,7 @@ router.post(
         }
     }
 );
+
+router.requireBusinessAccess = requireBusinessAccess;
 
 module.exports = router;
