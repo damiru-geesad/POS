@@ -1,5 +1,15 @@
 require("dotenv").config();
 
+if (
+    process.env.NODE_ENV !== "production" &&
+    (
+        !process.env.FRONTEND_ORIGIN ||
+        process.env.FRONTEND_ORIGIN === "http://127.0.0.1:5500"
+    )
+) {
+    process.env.FRONTEND_ORIGIN = "http://localhost:5500";
+}
+
 const express = require("express");
 const cors = require("cors");
 const crypto = require("crypto");
