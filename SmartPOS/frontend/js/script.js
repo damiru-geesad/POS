@@ -873,17 +873,34 @@ async function loadPOSProducts() {
             productCard.classList.add("pos-product-card");
             productCard.dataset.code = product.product_code;
 
-            productCard.innerHTML = `
-                <h4>${product.product_name}</h4>
-                <p>${product.product_code}</p>
-                <h3>Rs. ${Number(product.price).toFixed(2)}</h3>
-                <p>Stock: ${product.quantity}</p>
+            const productName = document.createElement("h4");
+            productName.textContent = product.product_name;
 
-                <button class="add-to-cart-btn">
-                    <i class="fa-solid fa-plus"></i>
-                    Add to Cart
-                </button>
-            `;
+            const productCode = document.createElement("p");
+            productCode.textContent = product.product_code;
+
+            const productPrice = document.createElement("h3");
+            productPrice.textContent = `Rs. ${Number(product.price).toFixed(2)}`;
+
+            const productStock = document.createElement("p");
+            productStock.textContent = `Stock: ${product.quantity}`;
+
+            const addButton = document.createElement("button");
+            addButton.type = "button";
+            addButton.className = "add-to-cart-btn";
+
+            const addIcon = document.createElement("i");
+            addIcon.className = "fa-solid fa-plus";
+            addIcon.setAttribute("aria-hidden", "true");
+            addButton.append(addIcon, document.createTextNode(" Add to Cart"));
+
+            productCard.append(
+                productName,
+                productCode,
+                productPrice,
+                productStock,
+                addButton
+            );
 
             posProductList.appendChild(productCard);
         });
@@ -1175,24 +1192,50 @@ if (posProductList){
             const cartRow = document.createElement("div");
             cartRow.classList.add("cart-item");
 
-            cartRow.innerHTML = `
-             <div>
-                    <h4>${item.name}</h4>
-                    <p>Rs. ${item.price.toFixed(2)}</p>
-                </div>
+            const itemDetails = document.createElement("div");
+            const itemName = document.createElement("h4");
+            itemName.textContent = item.name;
+            const itemPrice = document.createElement("p");
+            itemPrice.textContent = `Rs. ${item.price.toFixed(2)}`;
+            itemDetails.append(itemName, itemPrice);
 
-                <div class="cart-item-quantity">
-                    <button class="quantity-btn decrease-btn" data-code="${item.code}">−</button>
-                    <span>${item.quantity}</span>
+            const quantityControls = document.createElement("div");
+            quantityControls.className = "cart-item-quantity";
 
-                    <button class="quantity-btn increase-btn" data-code="${item.code}">+</button>
-                </div>
-                <button class="remove-cart-btn" data-code="${item.code}">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
+            const decreaseButton = document.createElement("button");
+            decreaseButton.type = "button";
+            decreaseButton.className = "quantity-btn decrease-btn";
+            decreaseButton.dataset.code = item.code;
+            decreaseButton.textContent = "−";
 
-                <strong>Rs. ${itemTotal.toFixed(2)}</strong>
-            `;
+            const quantity = document.createElement("span");
+            quantity.textContent = String(item.quantity);
+
+            const increaseButton = document.createElement("button");
+            increaseButton.type = "button";
+            increaseButton.className = "quantity-btn increase-btn";
+            increaseButton.dataset.code = item.code;
+            increaseButton.textContent = "+";
+            quantityControls.append(decreaseButton, quantity, increaseButton);
+
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "remove-cart-btn";
+            removeButton.dataset.code = item.code;
+            const removeIcon = document.createElement("i");
+            removeIcon.className = "fa-solid fa-trash";
+            removeIcon.setAttribute("aria-hidden", "true");
+            removeButton.appendChild(removeIcon);
+
+            const itemTotalElement = document.createElement("strong");
+            itemTotalElement.textContent = `Rs. ${itemTotal.toFixed(2)}`;
+
+            cartRow.append(
+                itemDetails,
+                quantityControls,
+                removeButton,
+                itemTotalElement
+            );
 
             cartItems.appendChild(cartRow);
         });
