@@ -212,8 +212,10 @@ function applySmartPOSUser(user) {
         "inventory.html",
         "reports.html",
         "transactions.html",
-        "settings.html"
+        "settings.html",
+        "users.html"
     ]);
+    const currentPage = window.location.pathname.split("/").pop().toLowerCase() || "index.html";
 
     document.querySelectorAll(".profile").forEach(function(profile) {
         const displayName = user.full_name || user.username;
@@ -261,6 +263,30 @@ function applySmartPOSUser(user) {
     });
 
     if (isAdmin) {
+        const menu = document.querySelector(".sidebar > .menu");
+        const settingsLink = document.querySelector(".sidebar a[href$='settings.html']");
+
+        if (menu && settingsLink) {
+            const usersMenuItem = document.createElement("li");
+            const usersLink = document.createElement("a");
+            const usersIcon = document.createElement("i");
+            const usersLabel = document.createElement("span");
+            const usersUrl = new URL(settingsLink.href);
+
+            usersUrl.pathname = usersUrl.pathname.replace(/settings\.html$/i, "users.html");
+            usersLink.href = usersUrl.href;
+            usersIcon.className = "fa-solid fa-users";
+            usersLabel.textContent = "User Management";
+            usersLink.append(usersIcon, usersLabel);
+
+            if (currentPage === "users.html") {
+                usersMenuItem.classList.add("active");
+            }
+
+            usersMenuItem.appendChild(usersLink);
+            menu.appendChild(usersMenuItem);
+        }
+
         return;
     }
 
@@ -279,7 +305,6 @@ function applySmartPOSUser(user) {
         }
     });
 
-    const currentPage = window.location.pathname.split("/").pop().toLowerCase() || "index.html";
     if (adminPages.has(currentPage)) {
         const posLink = Array.from(document.querySelectorAll(".menu a")).find(function(link) {
             return new URL(link.href, window.location.href)
@@ -2860,4 +2885,200 @@ if (settingsForm) {
 
         loadSettingsIntoForm();
     })();
+}
+
+const userTableBody = document.getElementById("userTableBody");
+
+if (userTableBody) {
+    const userManagementMessage = document.getElementById("userManagementMessage");
+    const createCashierButton = document.getElementById("createCashierButton");
+    const cashierModal = document.getElementById("cashierModal");
+    const createCashierForm = document.getElementById("createCashierForm");
+    const createCashierMessage = document.getElementById("createCashierMessage");
+    const saveCashierButton = document.getElementById("saveCashierButton");
+    const cashierPasswordInput = document.getElementById("cashierPassword");
+
+    function setUserManagementMessage(message, isError) {
+        userManagementMessage.textContent = message;
+        userManagementMessage.classList.toggle("error", Boolean(isError));
+    }
+
+    function setCreateCashierMessage(message, isError) {
+        createCashierMessage.textContent = message;
+        createCashierMessage.classList.toggle("error", Boolean(isError));
+    }
+
+    function appendUserTableMessage(message) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 4;
+        cell.textContent = message;
+        row.appendChild(cell);
+        userTableBody.replaceChildren(row);
+    }
+
+    function formatUserCreatedDate(value) {
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? "Not available" : date.toLocaleString();
+    }
+
+    async function loadManagedUsers() {
+        setUserManagementMessage("Loading users...", false);
+        userTableBody.replaceChildren();
+        appendUserTableMessage("Loading users...");
+
+        try {
+            const response = await fetch(`${SMARTPOS_API_BASE_URL}/users`, {
+                credentials: "include"
+            });
+
+            if (!response.ok) {
+                throw new Error(await getSmartPOSResponseMessage(
+                    response,
+                    "Unable to load users."
+                ));
+            }
+
+            const users = await response.json();
+            if (!Array.isArray(users) || users.some(function(user) {
+                return !user || typeof user !== "object" || Array.isArray(user);
+            })) {
+                throw new Error("The user list response was invalid.");
+            }
+
+            userTableBody.replaceChildren();
+            if (users.length === 0) {
+                appendUserTableMessage("No users found.");
+            } else {
+                users.forEach(function(user) {
+                    const row = document.createElement("tr");
+                    const values = [
+                        user.full_name,
+                        user.username,
+                        user.role,
+                        formatUserCreatedDate(user.created_at)
+                    ];
+
+                    values.forEach(function(value) {
+                        const cell = document.createElement("td");
+                        cell.textContent = value === null || value === undefined
+                            ? ""
+                            : String(value);
+                        row.appendChild(cell);
+                    });
+
+                    userTableBody.appendChild(row);
+                });
+            }
+
+            setUserManagementMessage("", false);
+            return true;
+        } catch (error) {
+            console.error("User list request failed:", error);
+            appendUserTableMessage("Unable to load users.");
+            setUserManagementMessage(
+                error.message || "Unable to load users. Please try again.",
+                true
+            );
+            return false;
+        }
+    }
+
+    function closeCashierModal() {
+        cashierModal.style.display = "none";
+        cashierModal.setAttribute("aria-hidden", "true");
+        createCashierForm.reset();
+        setCreateCashierMessage("", false);
+        createCashierButton.focus();
+    }
+
+    createCashierButton.addEventListener("click", function() {
+        createCashierForm.reset();
+        setCreateCashierMessage("", false);
+        cashierModal.style.display = "flex";
+        cashierModal.setAttribute("aria-hidden", "false");
+        document.getElementById("cashierFullName").focus();
+    });
+
+    document.getElementById("closeCashierModalButton").addEventListener(
+        "click",
+        closeCashierModal
+    );
+    document.getElementById("cancelCashierButton").addEventListener(
+        "click",
+        closeCashierModal
+    );
+
+    cashierModal.addEventListener("click", function(event) {
+        if (event.target === cashierModal) {
+            closeCashierModal();
+        }
+    });
+
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape" && cashierModal.style.display === "flex") {
+            closeCashierModal();
+        }
+    });
+
+    createCashierForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
+        setCreateCashierMessage("", false);
+
+        const fullName = createCashierForm.elements.full_name.value.trim();
+        const username = createCashierForm.elements.username.value.trim();
+        const password = createCashierForm.elements.password.value;
+
+        if (!fullName || !username) {
+            setCreateCashierMessage("Full name and username are required.", true);
+            return;
+        }
+
+        saveCashierButton.disabled = true;
+        saveCashierButton.textContent = "Creating...";
+
+        try {
+            const response = await fetch(`${SMARTPOS_API_BASE_URL}/users/cashiers`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    full_name: fullName,
+                    username,
+                    password
+                })
+            });
+
+            if (!response.ok) {
+                setCreateCashierMessage(await getSmartPOSResponseMessage(
+                    response,
+                    "Unable to create cashier."
+                ), true);
+                return;
+            }
+
+            closeCashierModal();
+            const usersLoaded = await loadManagedUsers();
+            setUserManagementMessage(
+                usersLoaded
+                    ? "Cashier account created successfully."
+                    : "Cashier was created, but the user list could not be refreshed.",
+                !usersLoaded
+            );
+        } catch (error) {
+            console.error("Cashier creation request failed:", error);
+            setCreateCashierMessage(
+                "Unable to connect to user management. Please try again.",
+                true
+            );
+        } finally {
+            cashierPasswordInput.value = "";
+            saveCashierButton.disabled = false;
+            saveCashierButton.textContent = "Create Cashier";
+        }
+    });
+
+    loadManagedUsers();
 }

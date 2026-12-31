@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management | SmartPOS</title>
+
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fa-solid fa-cash-register"></i>
+                <h2>SmartPOS</h2>
+            </div>
+
+            <ul class="menu">
+                <li><a href="../index.html"><i class="fa-solid fa-house"></i><span>Dashboard</span></a></li>
+                <li><a href="pos.html"><i class="fa-solid fa-cart-shopping"></i><span>Point of Sale</span></a></li>
+                <li><a href="products.html"><i class="fa-solid fa-box"></i><span>Products</span></a></li>
+                <li><a href="inventory.html"><i class="fa-solid fa-warehouse"></i><span>Inventory</span></a></li>
+                <li><a href="reports.html"><i class="fa-solid fa-chart-line"></i><span>Sales Reports</span></a></li>
+                <li><a href="transactions.html"><i class="fa-solid fa-receipt"></i><span>Transactions</span></a></li>
+            </ul>
+
+            <div class="sidebar-bottom">
+                <ul class="menu">
+                    <li><a href="settings.html"><i class="fa-solid fa-gear"></i><span>Settings</span></a></li>
+                </ul>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <div>
+                    <h2>User Management</h2>
+                    <p>Manage SmartPOS user accounts</p>
+                </div>
+
+                <div class="profile">
+                    <i class="fa-solid fa-bell"></i>
+                    <div class="avatar">A</div>
+                    <span>Admin</span>
+                </div>
+            </header>
+
+            <section class="recent-sales">
+                <div class="section-header">
+                    <div>
+                        <h2>Users</h2>
+                        <p>View and create cashier accounts</p>
+                    </div>
+                    <button class="add-product-btn" id="createCashierButton" type="button">
+                        <i class="fa-solid fa-plus"></i>
+                        Create Cashier
+                    </button>
+                </div>
+
+                <p class="settings-message" id="userManagementMessage" role="status" aria-live="polite">
+                    Loading users...
+                </p>
+
+                <div class="user-management-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Full Name</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Created Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="modal" id="cashierModal" role="dialog" aria-modal="true"
+                aria-labelledby="cashierModalTitle" aria-hidden="true">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 id="cashierModalTitle">Create Cashier</h2>
+                        <button id="closeCashierModalButton" class="close-btn" type="button"
+                            aria-label="Close dialog">&times;</button>
+                    </div>
+
+                    <form class="user-management-form" id="createCashierForm">
+                        <div class="form-group">
+                            <label for="cashierFullName">Full Name</label>
+                            <input type="text" id="cashierFullName" name="full_name"
+                                maxlength="100" autocomplete="name" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cashierUsername">Username</label>
+                            <input type="text" id="cashierUsername" name="username"
+                                maxlength="50" autocomplete="username" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cashierPassword">Password</label>
+                            <input type="password" id="cashierPassword" name="password"
+                                minlength="12" maxlength="72" autocomplete="new-password" required>
+                        </div>
+
+                        <p class="settings-message" id="createCashierMessage" role="alert"
+                            aria-live="polite"></p>
+
+                        <div class="settings-actions">
+                            <button type="submit" class="save-settings-btn" id="saveCashierButton">
+                                Create Cashier
+                            </button>
+                            <button type="button" class="reset-settings-btn" id="cancelCashierButton">
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../js/script.js"></script>
+</body>
+</html>

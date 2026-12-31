@@ -778,6 +778,16 @@ th{
     gap: 20px;
 }
 
+.user-management-table {
+    overflow-x: auto;
+}
+
+.user-management-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
 .form-group {
     display: flex;
     flex-direction: column;
