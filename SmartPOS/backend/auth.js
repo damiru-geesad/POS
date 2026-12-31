@@ -523,6 +523,7 @@ router.post(
 
 router.requireBusinessAccess = requireBusinessAccess;
 router.requireAuthentication = requireAuthentication;
+router.requirePasswordChangeComplete = requirePasswordChangeComplete;
 router.requireFrontendOrigin = requireFrontendOrigin;
 router.requireAdmin = requireAdmin;
 

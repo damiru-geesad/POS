@@ -9,7 +9,11 @@ const MAX_USERNAME_LENGTH = 50;
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_BCRYPT_PASSWORD_BYTES = 72;
 
-router.use(authRouter.requireAuthentication, authRouter.requireAdmin);
+router.use(
+    authRouter.requireAuthentication,
+    authRouter.requirePasswordChangeComplete,
+    authRouter.requireAdmin
+);
 
 router.get("/", async (req, res) => {
     try {
