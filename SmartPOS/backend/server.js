@@ -15,6 +15,7 @@ const cors = require("cors");
 const crypto = require("crypto");
 const db = require("./db");
 const authRouter = require("./auth");
+const usersRouter = require("./users");
 
 const app = express();
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN;
@@ -27,6 +28,7 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use("/api/auth", authRouter);
+app.use("/api/users", usersRouter);
 app.use("/api/sales", authRouter.requireBusinessAccess);
 app.use(
     ["/api/reports", "/api/dashboard", "/api/products"],

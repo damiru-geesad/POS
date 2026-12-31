@@ -522,6 +522,8 @@ router.post(
 );
 
 router.requireBusinessAccess = requireBusinessAccess;
+router.requireAuthentication = requireAuthentication;
+router.requireFrontendOrigin = requireFrontendOrigin;
 router.requireAdmin = requireAdmin;
 
 module.exports = router;
